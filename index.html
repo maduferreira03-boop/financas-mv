@@ -21,7 +21,9 @@
 @media (prefers-color-scheme:light){:root:not([data-theme=dark]){color-scheme:light;--bg:#f4f6fc;--bg2:#ffffff;--bg3:#e8ecf8;--ink:#0b1433;--mut:#4b5680;--line:#d3d9ee;--acc:#16878c;--yel:#a07800;--red:#c43218;--ok:#1d8a55}}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-header{background:#0b1433;color:#eef2ff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;border-bottom:3px solid var(--acc)}
+header{position:sticky;top:0;z-index:20;background:#0b1433;color:#eef2ff;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;gap:10px;align-items:center;border-bottom:3px solid var(--acc)}
+#lupa{flex:none;width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;background:#1a2759;border:1px solid #26346e;color:#eef2ff}#lupa svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.badge-l{background:#0b1433;padding:0 16px 10px}
 header h1{font:800 22px/1.05 "Red Hat Display",sans-serif;margin:0;letter-spacing:-.01em}
 header h1 i{font-style:normal;color:#4fc1c6}
 .badge{font-size:13px;padding:4px 10px;border-radius:99px;background:#1a2759;color:#cfd7f5}.badge.ok{background:#16454a;color:#c8f5f6}.badge.bad{background:#5c1a10;color:#ffd9d2}
@@ -125,7 +127,8 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<header><h1>Finanças <i>Madu &amp; Vini</i></h1><span id="badge" class="badge">Carregando…</span></header>
+<header><button id="lupa" data-act="buscaAbrir" aria-label="Buscar: o que você quer fazer?"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></button><h1>Finanças <i>Madu &amp; Vini</i></h1></header>
+<div class="badge-l"><span id="badge" class="badge">Carregando…</span></div>
 <div id="demo" hidden>Há dados de demonstração misturados na tela. Remova em Mais › Importar.</div>
 <main id="main"><p>Carregando o app…</p></main>
 <nav>
@@ -2138,7 +2141,8 @@ const act = {
   drillCat: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g.despesas.concat(r.g.parcelas).filter(l => (l.categoria || 'Sem categoria') === e.dataset.v).map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
   filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
   limparFiltro: () => { ui.filtro = { q: '', mes: '', tipo: '', conferir: false }; render(); },
-  ajudaIr: e => { const it = F.AJUDA[+e.dataset.i]; if (!it || !it.ir) return; const d = it.ir;
+  buscaAbrir: () => { sheet(`<h3>O que você quer fazer?</h3><input id="ajq2" type="search" placeholder="Ex.: foto de perfil, lançar um gasto, backup" value="${esc(ui.ajq || '')}" autocomplete="off" aria-label="O que você quer fazer?"><div id="ajres2">${ajudaRes(ui.ajq || '')}</div>`); const i = document.getElementById('ajq2'); if (i) { i.focus(); i.select(); } },
+  ajudaIr: e => { closeSheet(); const it = F.AJUDA[+e.dataset.i]; if (!it || !it.ir) return; const d = it.ir;
     if (d.lanc) { ui.lancProx = d.lanc; ui.lancTab = d.lanc; } if (d.ctab) ui.contasTab = d.ctab; if (d.mtab) ui.metasTab = d.mtab;
     if (location.hash === d.h) render(); else location.hash = d.h; },
   filtroQuem: e => { ui.filtro.quem = e.dataset.v; render(); },
@@ -2224,7 +2228,7 @@ document.addEventListener('click', e => {
   if (t.id === 'sheet' && e.target !== t) return;
   const f = act[t.dataset.act]; if (f) { e.preventDefault(); try { const r = f(t); if (r && r.catch) r.catch(err => toast('Erro: ' + err.message)); } catch (err) { toast('Erro: ' + err.message); console.error(err); } }
 });
-document.addEventListener('input', e => { if (e.target.id === 'ajq') { ui.ajq = e.target.value; const r = document.getElementById('ajres'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
+document.addEventListener('input', e => { if (e.target.id === 'ajq' || e.target.id === 'ajq2') { ui.ajq = e.target.value; const r = document.getElementById(e.target.id === 'ajq' ? 'ajres' : 'ajres2'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.l !== undefined && t.dataset.f === 'status') { lerLote(); render(); }
@@ -2253,7 +2257,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '40f33a6752'; window.FMV_VER_DATA = '16/12/2026 08:38';
+<script>window.FMV_VER = 'c2c498654b'; window.FMV_VER_DATA = '16/12/2026 08:41';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
