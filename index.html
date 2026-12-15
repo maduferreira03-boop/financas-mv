@@ -110,6 +110,7 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
 .av{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;font-weight:700;font-size:14px;color:#fff;background:#8a8f98;vertical-align:middle}
 .av.m{background:#c2577a}.av.v{background:#3b7bbf}.av.x{background:var(--bg3);color:var(--mut)}
+.selo{display:inline-flex;flex:none;margin-left:8px;vertical-align:middle}.li>b{display:inline-flex;align-items:center}.av.dir{width:26px;height:26px;font-size:13px}
 .av.sm{width:20px;height:20px;font-size:11px;margin-right:6px}.av.lg{width:64px;height:64px;font-size:26px}
 .por{display:flex!important;align-items:center;font-size:12px;color:var(--mut);margin-top:3px}
 .por-ed{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
@@ -1235,6 +1236,8 @@ function perfilLocal() { try { const v = localStorage.getItem('fmv-perfil'); ret
 function perfilAtivo() { return perfilLogin() || perfilLocal(); }
 function avatar(k, cls) { const p = k ? perfis()[k] : null; const c = 'av ' + (cls || '') + (k === 'Vini' ? ' v' : k === 'Madu' ? ' m' : ' x');
   return p && p.foto ? `<img class="${c}" src="${esc(p.foto)}" alt="">` : `<span class="${c}" aria-hidden="true">${k ? esc((p ? p.nome : k).slice(0, 1).toUpperCase()) : '?'}</span>`; }
+// Selo à direita: foto de quem lançou (ou M / V). Lançamentos antigos, sem autor, ficam sem selo.
+function seloAutor(por) { return por === 'Madu' || por === 'Vini' ? `<span class="selo" title="Lançado por ${esc(nomePerfil(por))}">${avatar(por, 'dir')}</span>` : ''; }
 function autorLinha(l) { const a = F.autoria(l); const ed = a.acoes.filter(x => x.acao === 'editado').pop(); const outro = (ed && ed.quem !== a.por ? ` · editado por ${esc(nomePerfil(ed.quem))}` : '') + (l.tipo !== 'receita' && l.pagoPor ? ` · pago por ${esc(nomePerfil(l.pagoPor))}` : '');
   return `<span class="por">${avatar(a.por, 'sm')}${a.por ? 'Lançado por ' + esc(nomePerfil(a.por)) : 'Sem autor'}${outro}</span>`; }
 // Pago por: padrão = os dois (conta conjunta); só muda quando saiu do dinheiro pessoal de alguém.
@@ -1329,14 +1332,14 @@ function resumoSemanaHTML() {
 function recebSemHTML() {
   const r = F.resumoSemana(st, ui.resRef || hoje, hoje); const it = r.recebido.itens.slice().sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : 0);
   const quem = n => it.filter(x => (x.l.pessoa === 'Madu' || x.l.pessoa === 'Vini' ? x.l.pessoa : 'Casal') === n);
-  const bloco = n => { const L = quem(n); return L.length ? `<h4>${n} <b>${A(r.recebido[n])}</b></h4>` + L.map(x => `<div class="li"><span>${esc(x.l.cliente || x.l.descricao || x.l.categoria)} · ${brDate(x.data)}${x.valor < (F.realAUD(x.l) || 0) || x.l.status === 'parcial' ? ' <span class="pill">parte recebida</span>' : ''}</span><b>${A(x.valor)}</b><button class="sm" data-act="editarRec" data-id="${esc(x.l.id)}">Editar</button></div>`).join('') : ''; };
+  const bloco = n => { const L = quem(n); return L.length ? `<h4>${n} <b>${A(r.recebido[n])}</b></h4>` + L.map(x => `<div class="li"><span>${esc(x.l.cliente || x.l.descricao || x.l.categoria)} · ${brDate(x.data)}${x.valor < (F.realAUD(x.l) || 0) || x.l.status === 'parcial' ? ' <span class="pill">parte recebida</span>' : ''}</span><b>${A(x.valor)}${seloAutor(x.l.por)}</b><button class="sm" data-act="editarRec" data-id="${esc(x.l.id)}">Editar</button></div>`).join('') : ''; };
   return `<div data-rec="1"><h3>Recebido na semana</h3><p class="muted">${esc(rotuloSemana(r.de, r.ate))}. Só o que entrou de fato, pela data em que entrou.</p>
   ${it.length ? bloco('Madu') + bloco('Vini') + bloco('Casal') : '<p class="muted">Nenhum recebimento nesta semana.</p>'}
   <div class="kv tot"><span>Recebido na semana</span><b>${A(r.recebido.total)}</b></div></div>`;
 }
 function contasSemHTML() {
   const r = F.resumoSemana(st, ui.resRef || hoje, hoje);
-  const linha = (x, pago) => `<div class="li"><span>${esc(x.nome)} · ${brDate(x.data)}${x.guardado ? ' <span class="pill">guardado</span>' : ''}${x.atrasada ? ' <span class="pill bad">atrasada</span>' : ''}${x.orcamento ? ' <span class="pill">resta do orçamento</span>' : ''}</span><b>${A(x.valor)}</b>${x.l ? `<button class="sm" data-act="editarRes" data-id="${esc(x.l.id)}">Editar</button>` : ''}${pago ? '' :
+  const linha = (x, pago) => `<div class="li"><span>${esc(x.nome)} · ${brDate(x.data)}${x.guardado ? ' <span class="pill">guardado</span>' : ''}${x.atrasada ? ' <span class="pill bad">atrasada</span>' : ''}${x.orcamento ? ' <span class="pill">resta do orçamento</span>' : ''}</span><b>${A(x.valor)}${seloAutor(x.l ? x.l.por : x.oc ? (x.oc.por || (F.byId(st.comp, x.oc.compId) || {}).por) : null)}</b>${x.l ? `<button class="sm" data-act="editarRes" data-id="${esc(x.l.id)}">Editar</button>` : ''}${pago ? '' :
     x.oc ? `<button class="sm" data-act="oc" data-id="${esc(x.oc.id)}">Pagar</button>` : x.plano ? `<button class="sm" data-act="pagarParcela" data-id="${esc(x.plano.id)}" data-n="${x.pa.n}">Pagar</button>` : `<button class="sm" data-act="marcarPago" data-id="${esc(x.l.id)}">Marcar pago</button>`}</div>`;
   return `<div data-res="1"><h3>Contas da semana</h3><p class="muted">${esc(rotuloSemana(r.de, r.ate))}. Toque em Editar para corrigir, excluir ou mover um lançamento para outra semana.</p>
   <h4>Ainda a pagar <b>${A(r.falta)}</b></h4>${r.aPagar.length ? r.aPagar.map(x => linha(x, false)).join('') : '<p class="muted">Nada a pagar nesta semana.</p>'}
@@ -1375,7 +1378,7 @@ function linhasLanc(L, comAutor) {
   return L.map(l => { const s = l.tipo === 'receita' ? '' : (l.tipo === 'aporte' || l.tipo === 'transferencia' ? '↔ ' : '−');
     return `<div class="li lanc" data-act="editar" data-id="${esc(l.id)}"><span><small>${esc(dia(l.data))}${l.dataEstimada ? '*' : ''} · ${esc(l.tipo)} · ${esc(l.pessoa)}</small>${esc(l.cliente || l.descricao || l.categoria)} <small>${esc(l.categoria)}</small>
     ${l.status !== 'pago' && l.status !== 'recebida' ? `<span class="pill warn">${esc(l.status)}</span>` : ''}${l.naoCaixa ? '<span class="pill">fora do caixa</span>' : ''}${(l.flags || []).length ? '<span class="pill warn">a conferir</span>' : ''}${F.foraDoSaldo(st, l) ? '<span class="pill warn">fora do saldo</span>' : ''}${pendente('lanc', l) ? '<span class="pill">não sincronizado</span>' : ''}${l.moeda !== 'AUD' && l.aud === null ? '<span class="pill bad">sem cotação</span>' : ''}${comAutor ? autorLinha(l) : ''}</span>
-    <b class="${l.tipo === 'receita' ? 'pos' : ''}">${s}${A(l.status === 'parcial' ? l.realizado : l.valor, l.moeda)}</b></div>`; }).join('');
+    <b class="${l.tipo === 'receita' ? 'pos' : ''}">${s}${A(l.status === 'parcial' ? l.realizado : l.valor, l.moeda)}${seloAutor(l.por)}</b></div>`; }).join('');
 }
 
 function lancar() {
@@ -1655,7 +1658,7 @@ function editSheet(id) {
   const l = F.byId(st.lanc, id);
   const c = v => v === null || v === undefined ? '' : esc((v / 100).toFixed(2).replace('.', ','));
   const au = F.autoria(l);
-  return `<h3>Editar lançamento</h3><p class="por-ed">${avatar(au.por)}<span>${au.por ? 'Lançado por <b>' + esc(nomePerfil(au.por)) + '</b>' + (au.porEm ? ' em ' + brDate(au.porEm) : '') : 'Sem autor (lançado antes dos perfis)'}</span></p>${l.ref ? `<p class="muted">Origem: ${esc(l.ref)}${l.semanaOrigem ? ' · semana original ' + esc(l.semanaOrigem) : ''}</p>` : ''}
+  return `<h3>Editar lançamento</h3><p class="por-ed">${avatar(au.por)}<span>${au.por ? 'Lançado por <b>' + esc(nomePerfil(au.por)) + '</b>' + (au.porEm ? ' em ' + brDate(au.porEm) : '') : 'Sem autor (lançado antes dos perfis)'}</span></p>${au.por ? '' : `<div class="row"><label>Quem lançou?<select id="epor">${opt([['', 'Não sei'], ['Madu', nomePerfil('Madu')], ['Vini', nomePerfil('Vini')]], '')}</select></label></div>`}${l.ref ? `<p class="muted">Origem: ${esc(l.ref)}${l.semanaOrigem ? ' · semana original ' + esc(l.semanaOrigem) : ''}</p>` : ''}
   ${(l.flags || []).length ? `<ul class="warnline">${l.flags.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
   <div class="row"><label>Tipo<select id="et">${opt(['receita', 'despesa', 'parcela', 'aporte', 'transferencia'], l.tipo)}</select></label><label>Data<input id="ed" type="date" value="${esc(l.data)}"></label>${l.tipo === 'receita' ? `<label>Quem recebeu<select id="ep">${opt(['Madu', 'Vini'], l.pessoa)}</select></label>` : ''}</div>
   <div class="row"><label>Categoria<input id="ec" list="dlcat" value="${esc(l.categoria)}"></label><datalist id="dlcat">${st.settings.catDespesa.concat(st.settings.catReceita).map(x => `<option value="${esc(x)}">`).join('')}</datalist><label>Cliente/fornecedor<input id="ecl" value="${esc(l.cliente)}"></label></div>
@@ -2064,6 +2067,7 @@ const act = {
   editar: e => sheet(editSheet(e.dataset.id)),
   salvarEdit: e => { const l = F.byId(st.lanc, e.dataset.id); const valorAntes = l.valor;
     Object.assign(l, { tipo: val('et'), data: val('ed'), pessoa: val('et') === 'receita' ? (val('ep') || l.pessoa) : 'Casal', categoria: val('ec'), cliente: val('ecl'), descricao: val('eds'), valor: money('ev'), realizado: money('er') || 0, moeda: val('em'), aud: money('ea'), status: val('es'), conta: val('eco'), metaId: val('emeta') || null, dataEstimada: false });
+    if ($('#epor') && val('epor') && !l.por) { l.por = val('epor'); l.hist.push({ em: hoje, acao: 'autor informado: ' + nomePerfil(l.por) }); }
     if ($('#epp')) { const pp = val('epp') || null; if (pp !== (l.pagoPor || null)) l.hist.push({ em: hoje, acao: 'pago por: ' + (pp ? nomePerfil(pp) : 'os dois') }); l.pagoPor = pp; }
     if ($('#esom')) { const on = $('#esom').checked; if (on !== !!l.somarNoSaldo) l.hist.push({ em: hoje, acao: on ? 'marcado para somar no saldo' : 'desmarcado: não soma no saldo' }); l.somarNoSaldo = on; }
     if ($('#eok').checked) { l.hist.push({ em: hoje, acao: 'conferido: ' + (l.flags || []).join('; ') }); l.flags = []; } else l.hist.push({ em: hoje, acao: 'editado' });
@@ -2167,7 +2171,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '1c4ac5460e'; window.FMV_VER_DATA = '16/12/2026 07:53';
+<script>window.FMV_VER = 'b3b6fed44f'; window.FMV_VER_DATA = '16/12/2026 07:58';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
