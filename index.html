@@ -504,8 +504,16 @@ function inicialMeta(m) {
 }
 function saldoMeta(st, m, ate) {
   let ap = 0, uso = 0, semCot = 0; const hist = [], fora = []; const ini = inicialMeta(m); let conta = ini.conta, cash = ini.cash;
+  // devoluções de metas "repor dinheiro usado" ligadas a esta reserva (a partir da data em que a ligação foi feita)
+  const repos = new Map(m.tipo === 'reserva' ? live(st.meta).filter(x => x.tipo === 'reposicao' && x.repoe === m.id).map(x => [x.id, x.repoeDesde || '0000']) : []);
   for (const l of live(st.lanc)) {
     if (ate && l.data > ate) continue;
+    if (repos.size && l.metaId && repos.has(l.metaId) && l.fonteMetaId !== m.id) {
+      if (l.tipo !== 'aporte' || l.retirada || l.mover || l.data < repos.get(l.metaId)) continue;
+      if (m.dataRef && l.data < m.dataRef && !l.somarNoSaldo) { hist.push(l); fora.push(l.id); continue; }
+      const v = m.moeda === l.moeda ? (l.realizado || 0) : realAUD(l); if (v === null) { semCot++; continue; }
+      ap += v; if (l.local === 'cash') cash += v; else conta += v; hist.push(l); continue;
+    }
     if (l.metaId !== m.id && l.fonteMetaId !== m.id) continue;
     // Antes da data de referência: considerado já incluído no saldo inicial. Aparece no histórico, mas não soma,
     // a menos que o lançamento esteja marcado "somar no saldo". Registros da PRÓPRIA data de referência somam.
@@ -602,6 +610,13 @@ function ajustarIphone(st) { // 15/12: a meta do iPhone é reposição de dinhei
   if (m.tipo === 'compra') { m.tipo = 'reposicao'; m.hist.push({ em: todayISO(), acao: 'tipo: repor dinheiro usado' }); touch(m); }
   st.settings.ajusteIphone = todayISO(); touch(st.settings); return true;
 }
+// 16/12: devoluções do iPhone voltam para a Reserva Geral a partir de hoje (as anteriores já estão no saldo real da reserva)
+function ligarIphoneReserva(st) {
+  if (st.settings.ajusteIphone2) return false; const m = byId(st.meta, 'iphone'); const g = byId(st.meta, 'reserva-geral');
+  if (!m || m.del || !g || g.del) return false;
+  if (m.tipo === 'reposicao' && !m.repoe) { m.repoe = g.id; m.repoeDesde = todayISO(); m.hist.push({ em: todayISO(), acao: 'devoluções somam na ' + g.nome + ' a partir de ' + fmtBR(m.repoeDesde) }); touch(m); }
+  st.settings.ajusteIphone2 = todayISO(); touch(st.settings); return true;
+}
 function ajustarMetas2026(st) {
   if (st.settings.ajusteMetas2026) return false;
   const ids = ['ipad-madu', 'ipad-vini', 'oculos', 'camera', 'serasa-madu', 'serasa-vini'];
@@ -668,7 +683,7 @@ function painel(st, hoje, horizonte) {
   const semValor = venc.filter(v => v.oc.valor === null || v.oc.valor === undefined);
   if (semValor.length) lacunas.push(semValor.length + ' conta(s) sem valor definido não entram na soma.');
   let separado = 0; const metasAtivas = [];
-  for (const m of live(st.meta)) { if (m.tipo !== 'divida') separado += saldoMeta(st, m).saldo; const sg = sugestaoSemanal(st, m, hoje); if (sg > 0) metasAtivas.push({ m, sg }); }
+  for (const m of live(st.meta)) { if (m.tipo !== 'divida' && m.tipo !== 'reposicao') separado += saldoMeta(st, m).saldo; const sg = sugestaoSemanal(st, m, hoje); if (sg > 0) metasAtivas.push({ m, sg }); }
   const semanasH = Math.max(1, Math.ceil((diffDays(hoje, H.ate) + 1) / 7));
   const aportePrev = metasAtivas.reduce((a, x) => a + x.sg, 0) * semanasH;
   const livreHoje = real === null ? null : real - separado;
@@ -965,7 +980,7 @@ function demo(st, hoje) {
 
 const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
-  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
+  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, ligarIphoneReserva, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
   exportarCSV, lerCSV, CSV_COLS, gerarBackup, verificarBackup, sha256, exportarICS, demo, fingerprint, gastoCategoria, hashStr, contagem };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMV = api;
@@ -1207,7 +1222,7 @@ async function baixar(nome, texto, tipo) {
 const VIEWS = { meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.gerarOcorrencias(st, hoje);
-  if (F.ajustarMetas2026(st) | F.ajustarIphone(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
+  if (F.ajustarMetas2026(st) | F.ajustarIphone(st) | F.ligarIphoneReserva(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
   if (ui.ano && ui.mes) { const fim = F.addDays(F.addMonths(ui.ano + '-' + String(ui.mes).padStart(2, '0') + '-01', 1), -1); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   $('#main').innerHTML = fn();
@@ -1463,6 +1478,7 @@ function metaForm(m) {
   return `<h3>${m.id ? 'Ajustar meta' : 'Nova meta'}</h3><label>Nome<input id="xn" value="${esc(m.nome)}"></label>
   <div class="row"><label>Tipo<select id="xt">${opt([['reserva', 'Dinheiro guardado'], ['compra', 'Compra futura (juntar ou pagar)'], ['reposicao', 'Repor dinheiro usado da reserva'], ['divida', 'Dívida sendo quitada']], m.tipo)}</select></label><label>Responsáveis<select id="xr">${opt(PESSOAS, m.responsaveis)}</select></label><label>Prioridade<select id="xp">${opt(['1', '2', '3'], String(m.prioridade))}</select></label></div>
   <div class="row"><label>Valor-alvo<input id="xa" inputmode="decimal" value="${c(m.alvo)}"></label><label>Moeda<select id="xm">${opt(['AUD', 'BRL'], m.moeda)}</select></label><label>Prazo (opcional)<input id="xz" type="date" value="${esc(m.prazo || '')}"></label></div>
+  <label>Devolver para (só em “Repor dinheiro usado”)<select id="xrp">${opt([['', '— nenhuma —']].concat(F.live(st.meta).filter(x => x.tipo === 'reserva').map(x => [x.id, x.nome])), m.tipo === 'reposicao' ? (m.repoe ?? 'reserva-geral') : '')}</select></label>
   <div class="row"><label>Referência semanal (opcional)<input id="xs" inputmode="decimal" value="${c(m.semanal)}"></label><label>Saldo já existente<input id="xi" inputmode="decimal" value="${c(m.saldoInicial)}"></label></div>
   <div class="row"><button class="pri" data-act="salvarMeta" data-id="${esc(m.id || '')}">Salvar e recalcular</button><button data-act="fechar">Fechar</button></div>`;
 }
@@ -1918,6 +1934,8 @@ const act = {
   salvarMeta: e => {
     const d = { nome: val('xn').trim(), tipo: val('xt'), responsaveis: val('xr'), prioridade: +val('xp'), alvo: money('xa'), moeda: val('xm'), prazo: val('xz') || null, semanal: money('xs'), saldoInicial: money('xi') || 0 };
     if (!d.nome) return toast('Dê um nome');
+    { const rp = d.tipo === 'reposicao' ? val('xrp') : ''; const m0 = e.dataset.id ? F.byId(st.meta, e.dataset.id) : null;
+      d.repoe = rp || null; d.repoeDesde = rp ? (m0 && m0.repoe === rp && m0.repoeDesde ? m0.repoeDesde : hoje) : null; }
     if (e.dataset.id) { const m = F.byId(st.meta, e.dataset.id); m.hist.push({ em: hoje, acao: 'ajustada' }); Object.assign(m, d); F.touch(m); } else F.addMeta(st, d);
     closeSheet(); save();
   },
@@ -2040,7 +2058,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '4de0470f69'; window.FMV_VER_DATA = '16/12/2026 07:06';
+<script>window.FMV_VER = '197872f907'; window.FMV_VER_DATA = '16/12/2026 07:10';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
