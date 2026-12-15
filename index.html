@@ -123,6 +123,16 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .clip{font-size:13px;margin-right:6px;opacity:.85}.anexo{margin:6px 0 10px}.anexo .chips{margin-top:6px}.rec-chip{gap:6px}.rec-chip button{min-height:28px;padding:2px 8px}.rec-img{width:100%;border-radius:12px;margin:8px 0;background:#fff}
 #recq,#recmes{width:100%;min-width:0;box-sizing:border-box}.rec-add{position:relative;width:100%;margin:6px 0 4px}
 #recbloco{margin:10px 0}#recbloco label.btn{position:relative;margin-top:6px}
+.hv{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.hv>div{background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px}.hv span{display:block;font-size:12px;color:#cfd7f5}.hv b{font:800 17px "Red Hat Display",sans-serif;color:#fff}.hv-n{font-size:12px;color:#cfd7f5;margin:10px 0 0}
+.card .hv>div{background:var(--bg3)}.card .hv span{color:var(--mut)}.card .hv b{color:var(--ink)}
+.mk{display:grid;grid-template-columns:1fr auto auto;gap:4px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.mk small{display:block;color:var(--mut);font-size:12px;font-weight:500}.mk .v{font:800 16px "Red Hat Display",sans-serif;text-align:right}
+.up{color:var(--ok);font-weight:800;text-align:right;min-width:64px}.dn{color:#ff8a73;font-weight:800;text-align:right;min-width:64px}.fonte{font-size:12px}
+.op{background:var(--bg3);border-radius:14px;padding:12px 14px;margin:0 0 10px}.op b{font-size:16px}.op dl{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:8px 0 0;font-size:14px}.op dt{color:var(--mut)}.op dd{margin:0}
+.r1{background:#16454a;color:#c8f5f6}.r2{background:#5a4a10;color:#f7e463}.r3{background:#5c1a10;color:#ffd9d2}
+.edu{border:1.5px solid var(--yel);border-radius:14px;padding:10px 12px;font-size:14px;margin:0 0 12px}
+.inv-hero{margin:4px 0 12px}.inv-hero>span{font-size:13px;color:var(--mut)}.inv-hero>b{display:block;font:800 26px "Red Hat Display",sans-serif}.inv-hero>b small{display:block;font:500 13px "Red Hat Text";color:var(--mut)}
+.inv{padding:12px 0;border-bottom:1px solid var(--line)}.inv .t{display:flex;justify-content:space-between;gap:8px}.inv small{color:var(--mut);display:block;font-size:12px}.inv small.pos,.pos{color:var(--ok)}.inv small.neg2,.neg2{color:#ff8a73}.inv-acts{margin-top:6px;gap:6px}.inv-acts button{min-height:36px;padding:6px 10px;font-size:14px}.it-tabs button{padding-inline:9px}.res-det summary{font-weight:700;cursor:pointer;padding:4px 0}
+.mk .v small{display:block;font:500 12px "Red Hat Text";color:var(--mut)}
 .quem-t{margin:14px 0 6px}
 .chip.quem{display:inline-flex;align-items:center;text-align:left}.chip.quem small{display:block;font-weight:700;color:inherit}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
@@ -171,7 +181,7 @@ function parseMoney(s) {
   const c = parseInt(i, 10) * 100 + parseInt((f + '00').slice(0, 2), 10);
   return neg ? -c : c;
 }
-const SYM = { AUD: 'A$', BRL: 'R$' };
+const SYM = { USD: 'US$',  AUD: 'A$', BRL: 'R$' };
 function fmt(c, moeda) {
   if (c === null || c === undefined || isNaN(c)) return '—';
   const neg = c < 0; c = Math.abs(Math.round(c));
@@ -246,7 +256,7 @@ function newState() {
       ],
       lembretesPadrao: [3, 0], cotacao: null, anoInicial: 2027, catReserva: CAT_RESERVA.map(x => x[1]), upd: 0
     },
-    lanc: [], comp: [], oc: [], plano: [], meta: [], fech: [], imports: []
+    lanc: [], comp: [], oc: [], plano: [], meta: [], fech: [], imports: [], inv: []
   };
 }
 function migrate(s) {
@@ -611,13 +621,14 @@ function guardarDinheiro(st, metaId, valor, p) {
     local: p.local === 'cash' ? 'cash' : 'conta', retirada: !!p.retirada, conta: p.local === 'cash' ? 'Dinheiro' : (p.conta || '') });
 }
 // Cotação AUD→BRL: aceita a resposta da Frankfurter v2 ([{date,base,quote,rate}]) ou v1 ({date,rates:{BRL}})
-const COT_URL = 'https://api.frankfurter.dev/v2/rates?base=AUD&quotes=BRL';
+const COT_URL = 'https://api.frankfurter.dev/v2/rates?base=AUD&quotes=BRL,USD';
 function lerCotacao(j, agora) {
   let valor = null, data = null;
   if (Array.isArray(j)) { const r = j.find(x => x && x.quote === 'BRL') || j[0]; if (r) { valor = Number(r.rate); data = r.date; } }
   else if (j && j.rates) { valor = Number(j.rates.BRL); data = j.date; }
   if (!(valor > 0) || !/^\d{4}-\d{2}-\d{2}$/.test(String(data))) return null;
-  return { valor, data, fonte: 'Frankfurter (referência BCE)', modo: 'auto', buscadaEm: agora || new Date().toISOString() };
+  let usd = null; if (Array.isArray(j)) { const u = j.find(x => x && x.quote === 'USD' && x.date === data); if (u) usd = Number(u.rate) || null; } else if (j && j.rates && j.rates.USD) usd = Number(j.rates.USD) || null;
+  return { valor, usd, data, fonte: 'Frankfurter (referência BCE)', modo: 'auto', buscadaEm: agora || new Date().toISOString() };
 }
 function definirCotacao(st, c) { st.settings.cotacao = c; touch(st.settings); return c; }
 function emBRL(st, aud) { const c = st.settings.cotacao; return c && c.valor ? Math.round(aud * c.valor) : null; }
@@ -979,7 +990,7 @@ async function gerarBackup(st) {
   const dados = JSON.stringify(st);
   return JSON.stringify({ app: 'financas-madu-vini', schema: SCHEMA, exportadoEm: new Date().toISOString(), contagem: contagem(st), sha256: await sha256(dados), dados: st });
 }
-function contagem(st) { return { lancamentos: live(st.lanc).length, contas: live(st.comp).length, vencimentos: st.oc.length, planos: live(st.plano).length, metas: live(st.meta).length, fechamentos: st.fech.length }; }
+function contagem(st) { return { investimentos: live(st.inv || []).length, lancamentos: live(st.lanc).length, contas: live(st.comp).length, vencimentos: st.oc.length, planos: live(st.plano).length, metas: live(st.meta).length, fechamentos: st.fech.length }; }
 async function verificarBackup(txt) {
   let b; try { b = JSON.parse(txt); } catch (e) { return { ok: false, erro: 'Arquivo não é JSON válido.' }; }
   if (b.app !== 'financas-madu-vini' || !b.dados) return { ok: false, erro: 'Não é um backup deste app.' };
@@ -1061,6 +1072,11 @@ const AJUDA = [
   { t: 'Fechar a semana', k: 'fechar fechamento semana conferir', p: 'Mais › Fechamento semanal: cinco passos para conferir a semana.', ir: { h: '#fechar' }, b: 'Abrir Fechamento' },
   { t: 'Mudar categorias, contas e atalhos', k: 'ajustes categoria atalho modelo configuracao contas bancarias', p: 'Mais › Ajustes.', ir: { h: '#ajustes' }, b: 'Abrir Ajustes' },
   { t: 'Atualizar o app / ver a versão', k: 'versao atualizar nova versao update', p: 'A versão aparece no fim de Mais. Quando houver nova versão, aparece um aviso para tocar e atualizar.', ir: { h: '#mais' }, b: 'Abrir Mais' },
+  { t: 'Ver nossas reservas em reais, dólar australiano e americano', k: 'reserva real reais dolar americano usd brl aud cambio cotacao vale quanto converter', p: 'Mais › Investimentos: o card do topo mostra cada reserva em A$, R$ e US$ pela cotação do dia (no app do link).', ir: { h: '#invest' }, b: 'Abrir Investimentos' },
+  { t: 'Cadastrar ou atualizar um investimento', k: 'investimento investir aplicacao etf tesouro cdb poupanca acao rendeu valorizou', p: 'Mais › Investimentos › Nossos › + Novo. Em cada investimento: Atualizar valor, Aportar, Resgatar ou Editar.', ir: { h: '#invest', itab: 'nossos' }, b: 'Abrir Nossos investimentos' },
+  { t: 'Ver câmbio e juros (Selic, CDI)', k: 'cambio dolar real selic cdi juros mercado bolsa subiu caiu', p: 'Mais › Investimentos › Mercado. Câmbio e juros do Brasil atualizam sozinhos no app do link; bolsas ainda não.', ir: { h: '#invest', itab: 'mercado' }, b: 'Abrir Mercado' },
+  { t: 'Por onde começar a investir', k: 'comecar investir iniciante onde aplicar opcoes risco resgate', p: 'Mais › Investimentos › Começar: opções na Austrália, no Brasil e no exterior, com objetivo, risco e resgate. Conteúdo educativo, não é recomendação.', ir: { h: '#invest', itab: 'comecar' }, b: 'Abrir Começar' },
+  { t: 'Notícias do mercado (Radar)', k: 'noticia noticias radar economia', off: true, p: 'Ainda não ligado: notícias automáticas precisam de um intermediário (Cloudflare). Por enquanto o Radar traz links para as fontes oficiais.', ir: { h: '#invest', itab: 'radar' }, b: 'Abrir Radar' },
   { t: 'Notificação no celular quando uma conta vence', k: 'notificacao aviso alerta push lembrete', off: true, p: 'Ainda não disponível no app. Por enquanto, exporte os vencimentos para o calendário do celular (Contas › Vencimentos › Exportar calendário).', ir: { h: '#contas', ctab: 'venc' }, b: 'Abrir Vencimentos' },
   { t: 'Anexar foto de recibo ou comprovante', k: 'recibo comprovante anexo anexar nota fiscal foto do recibo pdf arquivo cupom', p: 'Lançar › Gastos › 📎 Anexar recibo (foto ou PDF) antes de salvar. Num gasto já lançado: abra o lançamento (Editar) › Anexar foto ou arquivo. Foto é comprimida; PDF até 650 KB.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar gasto com recibo' },
   { t: 'Ver recibos e comprovantes', k: 'recibo comprovante ver lista nota fiscal anexos avulso retroativo antigo adicionar renomear nome filtrar data anexado', p: 'Mais › Recibos e comprovantes: busque pelo nome do recibo ou escolha o mês em que foi anexado. Use + Adicionar recibo para ligar a um lançamento antigo, lançar um gasto novo ou guardar avulso. Renomear fica ao lado de cada recibo.', ir: { h: '#recibos' }, b: 'Abrir Recibos' },
@@ -1092,7 +1108,28 @@ function buscarAjuda(q, lista) {
   return res.filter(x => x.sc >= top * 0.5).map(x => x.it).slice(0, 8);
 }
 
-const api = { AJUDA, buscarAjuda, CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch, setAtor, getAtor, marcarHist, autoria,
+/* ---------- investimentos ---------- */
+// inv: { id, nome, onde, pais: 'AU'|'BR'|'EX', moeda: 'AUD'|'BRL'|'USD', quem, aplicado, atual, dataValor, desde, notas, hist, del, upd }
+function addInv(st, d) { const x = Object.assign({ id: uid('I'), nome: '', onde: '', pais: 'AU', moeda: 'AUD', quem: 'Casal', aplicado: 0, atual: 0, dataValor: todayISO(), desde: todayISO(), notas: '', hist: [] }, d);
+  x.hist.push({ em: todayISO(), acao: 'criado', aplicado: x.aplicado, atual: x.atual }); touch(x); st.inv = st.inv || []; st.inv.push(x); return x; }
+function aportarInv(st, id, valor, data) { const x = byId(st.inv || [], id); if (!x || !(valor > 0)) return null; x.aplicado += valor; x.atual += valor; x.dataValor = data || todayISO(); x.hist.push({ em: data || todayISO(), acao: 'aporte', valor }); touch(x); return x; }
+function resgatarInv(st, id, valor, data) { const x = byId(st.inv || [], id); if (!x || !(valor > 0)) return null; const fr = x.atual > 0 ? Math.min(1, valor / x.atual) : 1;
+  x.aplicado = Math.round(x.aplicado * (1 - fr)); x.atual = Math.max(0, x.atual - valor); x.dataValor = data || todayISO(); x.hist.push({ em: data || todayISO(), acao: 'resgate', valor }); touch(x); return x; }
+function atualizarInv(st, id, atual, data) { const x = byId(st.inv || [], id); if (!x) return null; x.hist.push({ em: data || todayISO(), acao: 'valor atualizado', de: x.atual, para: atual }); x.atual = atual; x.dataValor = data || todayISO(); touch(x); return x; }
+// taxas: { BRL: R$ por A$, USD: US$ por A$ }. Devolve null quando falta a cotação da moeda.
+function paraAUD(valor, moeda, taxas) { if (moeda === 'AUD' || !moeda) return valor; const t = taxas && taxas[moeda]; return t > 0 ? Math.round(valor / t) : null; }
+function deAUD(aud, moeda, taxas) { if (moeda === 'AUD') return aud; const t = taxas && taxas[moeda]; return t > 0 ? Math.round(aud * t) : null; }
+function resumoInv(st, taxas) { let ap = 0, at = 0, semCot = 0; for (const x of live(st.inv || [])) { const a = paraAUD(x.aplicado, x.moeda, taxas), b = paraAUD(x.atual, x.moeda, taxas); if (a === null || b === null) { semCot++; continue; } ap += a; at += b; }
+  return { aplicado: ap, atual: at, rendeu: at - ap, pct: ap > 0 ? (at - ap) / ap : null, semCot }; }
+// Juros do Banco Central do Brasil (SGS): [{data:'dd/mm/aaaa', valor:'13.75'}]; a série da meta Selic traz datas futuras, então vale a última até hoje.
+function lerSGS(j, hoje) { if (!Array.isArray(j)) return null; const L = j.map(x => ({ data: parseBR(x.data), valor: Number(x.valor) })).filter(x => x.data && isFinite(x.valor)).sort((a, b) => a.data < b.data ? -1 : 1);
+  const ate = L.filter(x => !hoje || x.data <= hoje); const u = (ate.length ? ate : L).slice(-1)[0]; return u || null; }
+// Série do câmbio (Frankfurter v2 com from/to): última taxa e a de ~7 dias antes.
+function lerSerieCambio(j) { if (!Array.isArray(j)) return null; const out = {};
+  for (const q of ['BRL', 'USD']) { const L = j.filter(x => x && x.quote === q && x.rate > 0).sort((a, b) => a.date < b.date ? -1 : 1); if (!L.length) continue; const u = L[L.length - 1]; const alvo = addDays(u.date, -7);
+    const ant = L.filter(x => x.date <= alvo).slice(-1)[0] || L[0]; out[q] = { valor: Number(u.rate), data: u.date, antes: Number(ant.rate), dataAntes: ant.date, var: ant.rate ? (u.rate - ant.rate) / ant.rate : null }; }
+  return out.BRL || out.USD ? out : null; }
+const api = { AJUDA, addInv, aportarInv, resgatarInv, atualizarInv, paraAUD, deAUD, resumoInv, lerSGS, lerSerieCambio, buscarAjuda, CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch, setAtor, getAtor, marcarHist, autoria,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, rotuloFreq, freqPassos, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
   cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, ligarIphoneReserva, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
@@ -1152,7 +1189,7 @@ function save() {
 }
 function entities() {
   const out = [['settings~main', st.settings]];
-  for (const k of ['lanc', 'comp', 'oc', 'plano', 'meta', 'fech']) for (const o of st[k]) out.push([k + '~' + o.id, o]);
+  for (const k of ['lanc', 'comp', 'oc', 'plano', 'meta', 'fech', 'inv']) for (const o of st[k] || []) out.push([k + '~' + o.id, o]);
   return out;
 }
 /* ---------- recibos e comprovantes ----------
@@ -1401,7 +1438,7 @@ async function baixar(nome, texto, tipo) {
 }
 
 /* ---------- telas ---------- */
-const VIEWS = { recibos: recibosView, ajuda, perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
+const VIEWS = { invest, recibos: recibosView, ajuda, perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.setAtor(perfilAtivo()); F.gerarOcorrencias(st, hoje);
   if (ui.resRef) { const fim = F.addDays(F.weekStart(ui.resRef, st.settings.weekStart), 6); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
@@ -1410,7 +1447,7 @@ function render() {
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   if (v === 'lancar' && ui.ultimaTela !== 'lancar') { ui.lancTab = ui.lancProx || 'gasto'; ui.lancProx = null; } ui.ultimaTela = v;
   $('#main').innerHTML = fn();
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda', 'recibos'].includes(v) ? 'mais' : v)));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda', 'recibos', 'invest'].includes(v) ? 'mais' : v)));
   const demo = st.lanc.some(l => l.origem === 'demo' && !l.del);
   $('#demo').hidden = !demo; badge();
 }
@@ -1873,7 +1910,7 @@ function fotoPequena(file) { return new Promise((ok, erro) => { const r = new Fi
   c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, t, t); ok(c.toDataURL('image/jpeg', 0.8)); }; img.src = r.result; }; r.readAsDataURL(file); }); }
 function mais() {
   const links = [['#fechar', 'Fechamento semanal', 'Cinco passos para conferir a semana'], ['#semana', 'Visão da semana', 'Tudo de segunda a domingo'], ['#relatorios', 'Relatórios', 'Planejado × realizado, por pessoa e categoria'],
-    ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#recibos', 'Recibos e comprovantes', 'Fotos e PDFs anexados às compras'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
+    ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#recibos', 'Recibos e comprovantes', 'Fotos e PDFs anexados às compras'], ['#invest', 'Investimentos', 'Reservas em A$, R$ e US$, câmbio, juros e nossos investimentos'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
     ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#perfis', 'Perfis', 'Nome e foto de Madu e Vinícius'], ['#ajuda', 'Ajuda', 'O que você quer fazer? Busque e vá direto para a tela'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
   return `<section class="card">${links.map(([h, t, s]) => `<a class="menu" href="${h}"><b>${t}</b><span>${s}</span></a>`).join('')}</section>
   <p class="muted" id="versaoApp" style="text-align:center">${window.FMV_VER ? `Versão ${esc(window.FMV_VER_DATA || '')} · ${esc(window.FMV_VER)}` : 'Versão do Claude'}</p>`;
@@ -2072,6 +2109,97 @@ function linhasHistReserva(m, todos) {
   return (rows || '<p class="muted">Nenhuma movimentação ainda.</p>')
     + (h.arquivados ? `<button class="linkbtn" data-act="verArquivados" data-id="${esc(m.id)}">${ui.arq === m.id ? 'Esconder' : 'Ver'} ${h.arquivados} registro(s) arquivado(s)</button>` : '');
 }
+/* ---------- Investimentos (Mais › Investimentos) ---------- */
+// Câmbio (Frankfurter/BCE) e juros do Brasil (Banco Central, SGS) são grátis, sem chave e liberados para o navegador.
+// Ficam só neste aparelho (localStorage 'fmv-mercado'); a cotação do dia também vai para settings.cotacao (sincroniza).
+let merc = (() => { try { return JSON.parse(localStorage.getItem('fmv-mercado')) || {}; } catch (e) { return {}; } })(); let mercMsg = '', mercBusy = false;
+function taxasAgora() { const c = st.settings.cotacao || {}; const m = merc.cambio || {};
+  const brl = m.BRL && (!c.data || m.BRL.data >= c.data) ? m.BRL.valor : c.valor; const usd = m.USD && (!c.data || m.USD.data >= c.data) ? m.USD.valor : c.usd;
+  return { BRL: brl || null, USD: usd || null, data: (m.BRL && m.BRL.data) || c.data || null }; }
+async function buscarMercado() {
+  if (mercBusy) return; mercBusy = true; mercMsg = 'Atualizando…'; atualizaMerc();
+  const pega = async u => { const ctl = typeof AbortController === 'function' ? new AbortController() : null; const tm = setTimeout(() => ctl && ctl.abort(), 10000);
+    try { const r = await fetch(u, { signal: ctl ? ctl.signal : undefined, cache: 'no-store' }); if (!r.ok) throw new Error('a fonte respondeu ' + r.status); return await r.json(); } finally { clearTimeout(tm); } };
+  const de = F.addDays(hoje, -14);
+  const [cam, selic, cdi] = await Promise.allSettled([pega(`https://api.frankfurter.dev/v2/rates?base=AUD&quotes=BRL,USD&from=${de}&to=${hoje}`),
+    pega('https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=' + F.fmtBR(F.addDays(hoje, -10)) + '&dataFinal=' + F.fmtBR(hoje)), pega('https://api.bcb.gov.br/dados/serie/bcdata.sgs.4389/dados/ultimos/10?formato=json')]);
+  const falhas = [];
+  if (cam.status === 'fulfilled' && F.lerSerieCambio(cam.value)) { merc.cambio = F.lerSerieCambio(cam.value);
+    const b = merc.cambio.BRL, u = merc.cambio.USD, c = st.settings.cotacao;
+    if (b && (!c || c.data !== b.data || c.usd !== (u ? u.valor : null))) { F.definirCotacao(st, { valor: b.valor, usd: u ? u.valor : null, data: b.data, fonte: 'Frankfurter (referência BCE)', modo: 'auto', buscadaEm: new Date().toISOString() }); salvarQuieto(); } }
+  else falhas.push('câmbio');
+  const s1 = selic.status === 'fulfilled' && F.lerSGS(selic.value, hoje), s2 = cdi.status === 'fulfilled' && F.lerSGS(cdi.value, hoje);
+  if (s1 || s2) merc.juros = { selic: s1 || (merc.juros || {}).selic || null, cdi: s2 || (merc.juros || {}).cdi || null }; if (!s1 || !s2) falhas.push('juros do Brasil');
+  merc.em = new Date().toISOString(); try { localStorage.setItem('fmv-mercado', JSON.stringify(merc)); } catch (e) { }
+  mercMsg = !falhas.length ? '' : (cspBloqueou || !window.FMV_EXTERNO ? 'Esta versão (dentro do Claude) não acessa a internet: câmbio e juros atualizam só no app do link.' : navigator.onLine === false ? 'Sem internet: mostrando os últimos valores salvos.' : 'Não deu para atualizar: ' + falhas.join(' e ') + '. Mostrando os últimos valores salvos.');
+  mercBusy = false; atualizaMerc();
+}
+function atualizaMerc() { if ((location.hash || '') !== '#invest') return; const f = document.activeElement; if (!$('#sheet').hidden || (f && /INPUT|TEXTAREA|SELECT/.test(f.tagName))) { const e = document.getElementById('mercmsg'); if (e) e.textContent = mercMsg; return; } render(); }
+const PAIS = { AU: '🇦🇺', BR: '🇧🇷', EX: '🌎' };
+const SIMB = { AUD: 'A$', BRL: 'R$', USD: 'US$' };
+const M3 = (aud, tx) => { const r = F.deAUD(aud, 'BRL', tx), u = F.deAUD(aud, 'USD', tx); return `${A(aud)}<small>${r === null ? 'R$ —' : A(r, 'BRL')} · ${u === null ? 'US$ —' : esc(F.fmt(u, 'USD'))}</small>`; };
+function pct(v) { return v === null || v === undefined ? '' : (v >= 0 ? '+' : '−') + Math.abs(v * 100).toFixed(1).replace('.', ',') + '%'; }
+function reservasMoedasHTML(tx) {
+  const R = F.live(st.meta).filter(m => m.tipo === 'reserva'); let tot = 0, falta = 0; const linhas = [];
+  for (const m of R) { const s = F.saldoMeta(st, m); const aud = F.paraAUD(s.saldo, m.moeda || 'AUD', tx); if (aud === null) { falta++; continue; } tot += aud;
+    linhas.push(`<div class="mk"><span>${esc(m.nome)}</span><span class="v">${M3(aud, tx)}</span></div>`); }
+  return `<section class="hero"><h2>Nossas reservas em 3 moedas</h2><div class="big">${A(tot)}</div>
+   <div class="hv"><div><span>Em reais</span><b>${tx.BRL ? A(F.deAUD(tot, 'BRL', tx), 'BRL') : '—'}</b></div><div><span>Em dólar americano</span><b>${tx.USD ? esc(F.fmt(F.deAUD(tot, 'USD', tx), 'USD')) : '—'}</b></div></div>
+   <p class="hv-n">${tx.BRL ? `1 A$ = R$ ${taxa2(tx.BRL)}${tx.USD ? ' · US$ ' + String(tx.USD.toFixed(4)).replace('.', ',') : ''} · cotação de ${brDate(tx.data)} (BCE, via Frankfurter)` : 'Sem cotação ainda: abra o app do link com internet.'}${falta ? ` · ${falta} reserva(s) em outra moeda sem cotação` : ''}</p></section>
+  ${linhas.length > 1 ? `<details class="card res-det"><summary>Ver cada reserva (${linhas.length})</summary>${linhas.join('')}</details>` : ''}`;
+}
+function invest() {
+  const tx = taxasAgora(); const t = ui.itab || 'nossos';
+  if (!merc.em || Date.now() - Date.parse(merc.em) > 30 * 60 * 1000) setTimeout(buscarMercado, 0);
+  const tabs = `<div class="tabs it-tabs">${[['radar', 'Radar'], ['mercado', 'Mercado'], ['comecar', 'Começar'], ['nossos', 'Nossos']].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-act="itab" data-v="${k}">${n}</button>`).join('')}</div>`;
+  let corpo = '';
+  if (t === 'radar') corpo = `<p><b>Notícias automáticas ainda não estão ligadas.</b></p><p class="muted">Para o app trazer as notícias da Austrália, do Brasil e do mundo sozinho é preciso um intermediário (Cloudflare, grátis). Para vir explicado em linguagem simples, também uma chave de IA (paga, centavos por dia). Enquanto isso, as fontes oficiais:</p>
+    ${[['🇦🇺', 'Banco central da Austrália (RBA): decisões de juros', 'https://www.rba.gov.au/media-releases/'], ['🇦🇺', 'ABC News: economia', 'https://www.abc.net.au/news/business'], ['🇧🇷', 'Banco Central do Brasil: Copom e Selic', 'https://www.bcb.gov.br/controleinflacao/historicotaxasjuros'], ['🌎', 'Reuters: mercados', 'https://www.reuters.com/markets/']].map(([f, n, u]) => `<a class="menu" href="${u}" target="_blank" rel="noopener"><b>${f} ${esc(n)}</b><span>Abre o site ›</span></a>`).join('')}`;
+  else if (t === 'mercado') { const c = merc.cambio || {}; const j = merc.juros || {};
+    const lin = (n, sub, v, vr) => `<div class="mk"><span>${n}<small>${sub}</small></span><span class="v">${v}</span><span class="${vr === null || vr === undefined ? 'muted' : vr >= 0 ? 'up' : 'dn'}">${vr === null || vr === undefined ? '' : (vr >= 0 ? '▲ ' : '▼ ') + Math.abs(vr * 100).toFixed(1).replace('.', ',') + '%'}</span></div>`;
+    corpo = `<div class="row"><p class="muted" id="mercmsg" style="margin:0;flex:1">${esc(mercMsg || (merc.em ? 'Atualizado às ' + new Date(merc.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''))}</p><button class="sm" data-act="mercAtualizar">Atualizar</button></div>
+    <h3>Câmbio</h3>${c.BRL ? lin('A$ → R$', '1 dólar australiano em reais', 'R$ ' + taxa2(c.BRL.valor), c.BRL.var) : ''}${c.USD ? lin('A$ → US$', 'em dólar americano', 'US$ ' + c.USD.valor.toFixed(4).replace('.', ','), c.USD.var) : ''}
+    ${c.BRL ? `<p class="muted fonte">Variação de ${brDate(c.BRL.dataAntes)} a ${brDate(c.BRL.data)} · Fonte: Banco Central Europeu, via Frankfurter · automático</p>` : '<p class="muted">Sem dados de câmbio ainda.</p>'}
+    <h3>Juros do Brasil</h3>${j.selic ? lin('Selic (meta)', 'decidida pelo Copom', j.selic.valor.toFixed(2).replace('.', ',') + '%', null) : ''}${j.cdi ? lin('CDI (ao ano)', 'referência de CDB e LCI/LCA', j.cdi.valor.toFixed(2).replace('.', ',') + '%', null) : ''}
+    ${j.selic || j.cdi ? `<p class="muted fonte">Fonte: Banco Central do Brasil (SGS) · ${j.selic ? 'Selic de ' + brDate(j.selic.data) : ''}${j.cdi ? ' · CDI de ' + brDate(j.cdi.data) : ''} · automático</p>` : '<p class="muted">Sem dados de juros ainda.</p>'}
+    <h3>Bolsas e juros da Austrália</h3><p class="muted">ASX 200, Ibovespa, S&amp;P 500 e o cash rate da Austrália ainda não estão ligados: precisam de uma chave de dados guardada no intermediário (Cloudflare). Nada aqui é inventado: quando não houver fonte, fica em branco.</p>
+    <p class="muted">Subiu/caiu é o movimento passado; não indica o que vai acontecer.</p>`; }
+  else if (t === 'comecar') { const p = ui.ipais || 'AU';
+    const op = (nome, risco, rc, obj, resg, obs) => `<div class="op"><b>${nome}</b> <span class="pill ${rc}">risco ${risco}</span><dl><dt>Pra quê</dt><dd>${obj}</dd><dt>Resgate</dt><dd>${resg}</dd><dt>Atenção</dt><dd>${obs}</dd></dl></div>`;
+    const OP = { AU: [op('Conta poupança com juros altos (high-interest savings)', 'baixo', 'r1', 'Reserva de emergência e metas curtas (até 1 ano)', 'Na hora', 'O juro maior costuma exigir depósito todo mês. Garantia do governo (Financial Claims Scheme) até A$ 250 mil por pessoa, por banco.'),
+        op('Term deposit (prazo fixo)', 'baixo', 'r1', 'Dinheiro que não vai ser usado por 3 a 12 meses', 'No vencimento; sair antes costuma exigir aviso de 31 dias e reduz o juro', 'Mesma garantia do governo da poupança. Trava o dinheiro.'),
+        op('ETF de ações australianas', 'alto', 'r3', 'Longo prazo (5 anos ou mais)', 'Vende em dia útil; o dinheiro cai em cerca de 2 dias', 'Pode cair 20% ou mais num ano ruim. Lucro e dividendos entram no imposto da Austrália.'),
+        op('Superannuation (aposentadoria)', 'médio', 'r2', 'Aposentadoria; o empregador já deposita uma parte do salário', 'Preso até a idade de preservação (60 anos), com poucas exceções', 'Contribuição extra pode ter vantagem de imposto. Residente temporário que deixa a Austrália pode sacar (DASP), mas com imposto alto.')],
+      BR: [op('Tesouro Selic', 'baixo', 'r1', 'Reserva de emergência em reais', 'Em geral no mesmo dia útil ou no seguinte', 'Rende perto da Selic. IR de 22,5% a 15%, menor quanto mais tempo. Morando fora, veja se a corretora aceita não residente.'),
+        op('CDB com liquidez diária', 'baixo', 'r1', 'Reserva e metas curtas em reais', 'Qualquer dia útil', 'Garantia do FGC até R$ 250 mil por CPF, por instituição. IR regressivo como o Tesouro.'),
+        op('LCI e LCA', 'baixo', 'r1', 'Metas de médio prazo em reais', 'Só depois da carência (em geral 9 a 12 meses)', 'Isentas de IR para pessoa física residente; quem fez saída definitiva do Brasil pode ter tratamento diferente.')],
+      EX: [op('ETF global (ações do mundo todo)', 'alto', 'r3', 'Longo prazo, espalhando o risco por muitos países', 'Vende em dia útil; dinheiro em cerca de 2 dias', 'Oscila com a bolsa e com o câmbio. Dá para comprar por corretora australiana, em A$.'),
+        op('Dólar americano em conta', 'médio', 'r2', 'Guardar parte em outra moeda', 'Na hora', 'Não rende (ou rende pouco); o valor em A$ muda com o câmbio.')] };
+    corpo = `<div class="edu">📚 <b>Conteúdo educativo, não é recomendação.</b> Cada caso é diferente. Antes de investir: reserva de emergência montada e dívidas caras quitadas. Morando na Austrália, o imposto sobre investimentos aqui e no Brasil muda: confirme com um contador.</div>
+    <div class="chips" style="margin-bottom:10px">${[['AU', '🇦🇺 Austrália'], ['BR', '🇧🇷 Brasil'], ['EX', '🌎 Exterior']].map(([k, n]) => `<button class="chip${p === k ? ' on' : ''}" data-act="ipais" data-v="${k}">${n}</button>`).join('')}</div>${OP[p].join('')}`; }
+  else { const I = F.live(st.inv || []).sort((a, b) => (a.nome || '') < (b.nome || '') ? -1 : 1); const r = F.resumoInv(st, tx);
+    corpo = `<div class="inv-hero"><span>Valor atual estimado</span><b>${M3(r.atual, tx)}</b><div class="hv"><div><span>Colocamos</span><b>${A(r.aplicado)}</b></div><div><span>Rendeu</span><b class="${r.rendeu >= 0 ? 'pos' : 'neg2'}">${r.rendeu >= 0 ? '+' : '−'}${A(Math.abs(r.rendeu))} ${pct(r.pct)}</b></div></div>${r.semCot ? `<p class="muted">${r.semCot} investimento(s) em outra moeda fora do total (sem cotação).</p>` : ''}</div>
+    <div class="gd-top"><h3>Onde está</h3><button class="sm pri" data-act="invNovo">+ Novo</button></div>
+    ${I.map(x => { const d = x.atual - x.aplicado; const pr = x.aplicado ? d / x.aplicado : null; const aud = x.moeda !== 'AUD' ? F.paraAUD(x.atual, x.moeda, tx) : null;
+      return `<div class="inv"><div class="t"><span><b>${esc(x.nome)}</b><small>${PAIS[x.pais] || ''} ${esc(x.onde || '')} · ${esc(x.quem === 'Vini' ? nomePerfil('Vini') : x.quem)}${x.desde ? ' · desde ' + brDate(x.desde) : ''}</small></span><span style="text-align:right"><b>${A(x.atual, x.moeda)}</b><small class="${d >= 0 ? 'pos' : 'neg2'}">${d >= 0 ? '+' : '−'}${A(Math.abs(d), x.moeda)} · ${pct(pr)}</small></span></div>
+      <small>Colocamos ${A(x.aplicado, x.moeda)} · valor de ${brDate(x.dataValor)} (manual)${aud !== null ? ' · ≈ ' + A(aud) : ''}</small>
+      <div class="row inv-acts"><button class="sm" data-act="invValor" data-id="${esc(x.id)}">Atualizar valor</button><button class="sm" data-act="invAporte" data-id="${esc(x.id)}">Aportar</button><button class="sm" data-act="invResgate" data-id="${esc(x.id)}">Resgatar</button><button class="sm" data-act="invEditar" data-id="${esc(x.id)}">Editar</button></div></div>`; }).join('') || '<p class="muted">Nenhum investimento cadastrado. Toque em + Novo para registrar onde vocês investiram, quanto colocaram e quanto vale hoje.</p>'}
+    <p class="muted">O valor atual é o que vocês digitam (veja no app do banco ou corretora). Cotação automática de ETF e ações precisa do intermediário.</p>`; }
+  return `${reservasMoedasHTML(tx)}<section class="card"><h2>Investimentos</h2>${tabs}${corpo}</section>`;
+}
+function invForm(x) {
+  x = x || { nome: '', onde: '', pais: 'AU', moeda: 'AUD', quem: 'Casal', aplicado: 0, atual: 0, dataValor: hoje, desde: hoje, notas: '' };
+  const c = v => v ? esc((v / 100).toFixed(2).replace('.', ',')) : '';
+  return `<h3>${x.id ? 'Editar investimento' : 'Novo investimento'}</h3><label>Nome<input id="inome" value="${esc(x.nome)}" placeholder="Ex.: Poupança, ETF, Tesouro Selic"></label>
+  <label>Onde (banco ou corretora)<input id="ionde" value="${esc(x.onde)}"></label>
+  <div class="row"><label>País<select id="ipais">${opt([['AU', '🇦🇺 Austrália'], ['BR', '🇧🇷 Brasil'], ['EX', '🌎 Exterior']], x.pais)}</select></label><label>Moeda<select id="imoeda">${opt([['AUD', 'A$'], ['BRL', 'R$'], ['USD', 'US$']], x.moeda)}</select></label></div>
+  <label>De quem<select id="iquem">${opt([['Casal', 'Casal'], ['Madu', nomePerfil('Madu')], ['Vini', nomePerfil('Vini')]], x.quem)}</select></label>
+  <div class="row"><label>Quanto colocamos<input id="iaplic" inputmode="decimal" value="${c(x.aplicado)}"></label><label>Valor atual<input id="iatual" inputmode="decimal" value="${c(x.atual)}"></label></div>
+  <div class="row"><label>Valor atual em${dateIn('idval', x.dataValor)}</label><label>Desde${dateIn('idesde', x.desde)}</label></div>
+  <label>Observação<input id="inotas" value="${esc(x.notas || '')}"></label>
+  <div class="row"><button class="pri" data-act="invSalvar" data-id="${esc(x.id || '')}">Salvar</button>${x.id ? `<button class="danger" data-act="invExcluir" data-id="${esc(x.id)}">Excluir</button>` : ''}</div>
+  ${x.hist && x.hist.length ? `<h4>Histórico</h4><ul>${x.hist.map(h => `<li>${brDate(h.em)} · ${esc(h.acao)}${h.valor ? ' ' + A(h.valor, x.moeda) : ''}${h.para !== undefined ? ' ' + A(h.de, x.moeda) + ' → ' + A(h.para, x.moeda) : ''}${h.quem ? ' · ' + esc(nomePerfil(h.quem)) : ''}</li>`).join('')}</ul>` : ''}`;
+}
 function guardado() {
   const g = reservaGeral(); const R = F.live(st.meta).filter(m => m.tipo === 'reserva' && (!g || m.id !== g.id));
   const sg = g ? F.saldoMeta(st, g) : null;
@@ -2242,6 +2370,22 @@ const act = {
   filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
   limparFiltro: () => { ui.filtro = { q: '', mes: '', tipo: '', conferir: false }; render(); },
   buscaAbrir: () => { sheet(`<h3>O que você quer fazer?</h3><input id="ajq2" type="search" placeholder="Ex.: foto de perfil, lançar um gasto, backup" value="${esc(ui.ajq || '')}" autocomplete="off" aria-label="O que você quer fazer?"><div id="ajres2">${ajudaRes(ui.ajq || '')}</div>`); const i = document.getElementById('ajq2'); if (i) { i.focus(); i.select(); } },
+  itab: e => { ui.itab = e.dataset.v; render(); },
+  ipais: e => { ui.ipais = e.dataset.v; render(); },
+  mercAtualizar: () => { merc.em = null; buscarMercado(); },
+  invNovo: () => sheet(invForm()),
+  invEditar: e => sheet(invForm(F.byId(st.inv, e.dataset.id))),
+  invSalvar: e => { const d = { nome: val('inome').trim(), onde: val('ionde').trim(), pais: val('ipais'), moeda: val('imoeda'), quem: val('iquem'), aplicado: money('iaplic') || 0, atual: money('iatual') || 0, dataValor: val('idval') || hoje, desde: val('idesde') || hoje, notas: val('inotas').trim() };
+    if (!d.nome) return toast('Dê um nome ao investimento'); if (!money('iatual') && d.aplicado) d.atual = d.aplicado;
+    if (e.dataset.id) { const x = F.byId(st.inv, e.dataset.id); x.hist.push({ em: hoje, acao: 'editado' }); Object.assign(x, d); F.touch(x); } else F.addInv(st, d);
+    closeSheet(); save(); toast('Investimento salvo'); },
+  invExcluir: e => { if (!confirma(e, 'Toque de novo para excluir')) return; const x = F.byId(st.inv, e.dataset.id); x.del = true; x.hist.push({ em: hoje, acao: 'excluído' }); F.touch(x); closeSheet(); save(); toast('Investimento excluído'); },
+  invValor: e => { const x = F.byId(st.inv, e.dataset.id); sheet(`<h3>Valor atual: ${esc(x.nome)}</h3><p class="muted">Veja o saldo no app do banco ou da corretora.</p><div class="row"><label>Valor hoje (${SIMB[x.moeda]})<input id="ivv" inputmode="decimal" value="${esc((x.atual / 100).toFixed(2).replace('.', ','))}"></label><label>Data${dateIn('ivd')}</label></div><button class="pri" data-act="invValorOk" data-id="${esc(x.id)}">Salvar</button>`); },
+  invValorOk: e => { const v = money('ivv'); if (v === null || v === undefined || isNaN(v)) return toast('Informe o valor'); F.atualizarInv(st, e.dataset.id, v, val('ivd') || hoje); closeSheet(); save(); toast('Valor atualizado'); },
+  invAporte: e => { const x = F.byId(st.inv, e.dataset.id); sheet(`<h3>Aportar em ${esc(x.nome)}</h3><div class="row"><label>Quanto (${SIMB[x.moeda]})<input id="iav" inputmode="decimal"></label><label>Data${dateIn('iad')}</label></div><p class="muted">Soma no que vocês colocaram e no valor atual. Não cria gasto na semana.</p><button class="pri" data-act="invAporteOk" data-id="${esc(x.id)}">Aportar</button>`); },
+  invAporteOk: e => { const v = money('iav'); if (!v) return toast('Informe o valor'); F.aportarInv(st, e.dataset.id, v, val('iad') || hoje); closeSheet(); save(); toast('Aporte registrado'); },
+  invResgate: e => { const x = F.byId(st.inv, e.dataset.id); sheet(`<h3>Resgatar de ${esc(x.nome)}</h3><div class="row"><label>Quanto saiu (${SIMB[x.moeda]})<input id="irv" inputmode="decimal"></label><label>Data${dateIn('ird')}</label></div><p class="muted">Tira do valor atual e, na mesma proporção, do que vocês colocaram.</p><button class="pri" data-act="invResgateOk" data-id="${esc(x.id)}">Resgatar</button>`); },
+  invResgateOk: e => { const v = money('irv'); if (!v) return toast('Informe o valor'); F.resgatarInv(st, e.dataset.id, v, val('ird') || hoje); closeSheet(); save(); toast('Resgate registrado'); },
   recPasso: e => { if (document.getElementById('rnome')) aplicarNomeAba(); ui.recPasso = e.dataset.v; sheet(recAbaSheet()); },
   recLimpar: () => { ui.recF = { q: '', mes: '' }; render(); },
   recRenomear: async e => { const r = await recGet(e.dataset.id).catch(() => null); const l = e.dataset.l ? F.byId(st.lanc, e.dataset.l) : null; const m = l && (l.recibos || []).find(x => x.id === e.dataset.id);
@@ -2272,7 +2416,7 @@ const act = {
     l.recibos = (l.recibos || []).filter(r => r.id !== id); l.hist.push({ em: hoje, acao: 'recibo removido' }); F.touch(l);
     try { await recPut({ id, lancId: l.id, del: true, upd: Date.now() }); } catch (err) { } salvarQuieto(); pumpRecibos(); const b = document.getElementById('recbloco'); if (b) b.outerHTML = recBlocoHTML(l); toast('Recibo removido'); },
   ajudaIr: e => { closeSheet(); const it = F.AJUDA[+e.dataset.i]; if (!it || !it.ir) return; const d = it.ir;
-    if (d.lanc) { ui.lancProx = d.lanc; ui.lancTab = d.lanc; } if (d.ctab) ui.contasTab = d.ctab; if (d.mtab) ui.metasTab = d.mtab;
+    if (d.lanc) { ui.lancProx = d.lanc; ui.lancTab = d.lanc; } if (d.itab) ui.itab = d.itab; if (d.ctab) ui.contasTab = d.ctab; if (d.mtab) ui.metasTab = d.mtab;
     if (location.hash === d.h) render(); else location.hash = d.h; },
   filtroQuem: e => { ui.filtro.quem = e.dataset.v; render(); },
   perfilAqui: e => { try { localStorage.setItem('fmv-perfil', e.dataset.v); } catch (err) { } render(); toast('Lançando como ' + nomePerfil(e.dataset.v)); },
@@ -2323,7 +2467,7 @@ const act = {
   semDemo: () => { const n = F.removerOrigem(st, 'demo'); if (st.settings.saldoInicial && st.settings.saldoInicial.demo) st.settings.saldoInicial = null; F.touch(st.settings); save(); toast(n + ' registro(s) de exemplo removidos'); },
   backup: async () => baixar('backup-financas-madu-vini-' + hoje + '.json', await F.gerarBackup(st), 'application/json'),
   csv: () => baixar('lancamentos-' + hoje + '.csv', F.exportarCSV(st), 'text/csv'),
-  confirmarRestore: () => { st = ui.restore.dados; for (const k of ['lanc', 'comp', 'oc', 'plano', 'meta', 'fech']) st[k].forEach(F.touch); F.touch(st.settings); ui.restore = null; save(); toast('Backup restaurado'); },
+  confirmarRestore: () => { st = F.migrate(ui.restore.dados); for (const k of ['lanc', 'comp', 'oc', 'plano', 'meta', 'fech', 'inv']) (st[k] || []).forEach(F.touch); F.touch(st.settings); ui.restore = null; save(); toast('Backup restaurado'); },
   salvarAjustes: () => { const s = st.settings; const ai = parseInt(val('sai'), 10); if (ai >= 2000 && ai <= 2100) { s.anoInicial = ai; ui.ano = null; ui.rel.ref = null; } s.weekStart = +val('sw'); s.horizonte = val('sh') === 'proxima' ? 'proxima' : +val('sh');
     const v = money('ss'); s.saldoInicial = v === null ? null : { valor: v, data: val('ssd') || hoje }; s.proximaEntrada = val('spe') || null;
     s.contas = val('sct').split(',').map(x => x.trim()).filter(Boolean); s.lembretesPadrao = val('sl').split(',').map(x => parseInt(x, 10)).filter(x => !isNaN(x));
@@ -2396,7 +2540,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '6cbca718c7'; window.FMV_VER_DATA = '16/12/2026 09:14';
+<script>window.FMV_VER = 'a11d6fc039'; window.FMV_VER_DATA = '16/12/2026 09:33';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
