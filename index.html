@@ -121,7 +121,7 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .perfil label.btn{display:inline-flex;cursor:pointer;position:relative}
 .aj-it{padding:12px 0;border-bottom:1px solid var(--line)}.aj-it p{margin:4px 0 8px;color:var(--mut)}
 .clip{font-size:13px;margin-right:6px;opacity:.85}.anexo{margin:6px 0 10px}.anexo .chips{margin-top:6px}.rec-chip{gap:6px}.rec-chip button{min-height:28px;padding:2px 8px}.rec-img{width:100%;border-radius:12px;margin:8px 0;background:#fff}
-#recde,#recate,#recq{width:100%;min-width:0;box-sizing:border-box}.rec-add{position:relative;width:100%;margin:6px 0 4px}
+#recq,#recmes{width:100%;min-width:0;box-sizing:border-box}.rec-add{position:relative;width:100%;margin:6px 0 4px}
 #recbloco{margin:10px 0}#recbloco label.btn{position:relative;margin-top:6px}
 .quem-t{margin:14px 0 6px}
 .chip.quem{display:inline-flex;align-items:center;text-align:left}.chip.quem small{display:block;font-weight:700;color:inherit}
@@ -1063,7 +1063,7 @@ const AJUDA = [
   { t: 'Atualizar o app / ver a versão', k: 'versao atualizar nova versao update', p: 'A versão aparece no fim de Mais. Quando houver nova versão, aparece um aviso para tocar e atualizar.', ir: { h: '#mais' }, b: 'Abrir Mais' },
   { t: 'Notificação no celular quando uma conta vence', k: 'notificacao aviso alerta push lembrete', off: true, p: 'Ainda não disponível no app. Por enquanto, exporte os vencimentos para o calendário do celular (Contas › Vencimentos › Exportar calendário).', ir: { h: '#contas', ctab: 'venc' }, b: 'Abrir Vencimentos' },
   { t: 'Anexar foto de recibo ou comprovante', k: 'recibo comprovante anexo anexar nota fiscal foto do recibo pdf arquivo cupom', p: 'Lançar › Gastos › 📎 Anexar recibo (foto ou PDF) antes de salvar. Num gasto já lançado: abra o lançamento (Editar) › Anexar foto ou arquivo. Foto é comprimida; PDF até 650 KB.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar gasto com recibo' },
-  { t: 'Ver recibos e comprovantes', k: 'recibo comprovante ver lista nota fiscal anexos avulso retroativo antigo adicionar renomear nome filtrar data anexado', p: 'Mais › Recibos e comprovantes: filtre pelo nome do recibo ou pela data em que foi anexado. Use + Adicionar recibo para ligar a um lançamento antigo, lançar um gasto novo ou guardar avulso. Renomear fica ao lado de cada recibo.', ir: { h: '#recibos' }, b: 'Abrir Recibos' },
+  { t: 'Ver recibos e comprovantes', k: 'recibo comprovante ver lista nota fiscal anexos avulso retroativo antigo adicionar renomear nome filtrar data anexado', p: 'Mais › Recibos e comprovantes: busque pelo nome do recibo ou escolha o mês em que foi anexado. Use + Adicionar recibo para ligar a um lançamento antigo, lançar um gasto novo ou guardar avulso. Renomear fica ao lado de cada recibo.', ir: { h: '#recibos' }, b: 'Abrir Recibos' },
   { t: 'Dividir um gasto entre os dois', k: 'dividir rachar metade split', off: true, p: 'Ainda não disponível. Gastos são do casal; use Pago por só quando saiu do dinheiro de um.' },
   { t: 'Exportar em PDF', k: 'pdf imprimir relatorio pdf', off: true, p: 'Ainda não disponível. Use Exportar CSV (Mais › Backup e exportação) e abra na planilha.', ir: { h: '#backup' }, b: 'Abrir Backup' },
   { t: 'Trocar tema claro/escuro', k: 'tema escuro claro modo noturno cor', off: true, p: 'Não há botão no app: ele segue o modo claro/escuro do celular.' }
@@ -1806,9 +1806,11 @@ function editSheet(id) {
 
 const semExt = n => String(n || '').replace(/\.(jpe?g|png|heic|heif|webp|gif|pdf)$/i, '');
 const recNorm = t => String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
-function recFiltro(nome, em) { const f = ui.recF || {}; if (f.q && !recNorm(nome).includes(recNorm(f.q))) return false; if (f.de && (em || '') < f.de) return false; if (f.ate && (em || '') > f.ate) return false; return true; }
+function recFiltro(nome, em) { const f = ui.recF || {}; if (f.q && !recNorm(nome).includes(recNorm(f.q))) return false; if (f.mes && !(em || '').startsWith(f.mes)) return false; return true; }
 function recibosView() {
-  const f = ui.recF || (ui.recF = { q: '', de: '', ate: '' });
+  const f = ui.recF || (ui.recF = { q: '', mes: '' });
+  // Meses com recibo (pela data em que foi anexado). Select, não input de mês: no iPhone o campo vazio parece preenchido com hoje.
+  const meses = new Set(); for (const l of F.live(st.lanc)) for (const r of l.recibos || []) if (r.em) meses.add(r.em.slice(0, 7)); for (const m of ui.recMesesAv || []) meses.add(m); if (f.mes) meses.add(f.mes);
   const itens = []; for (const l of F.live(st.lanc)) for (const r of l.recibos || []) if (recFiltro(r.nome, r.em)) itens.push({ r, l });
   itens.sort((a, b) => (a.r.em || '') < (b.r.em || '') ? 1 : -1);
   setTimeout(carregarAvulsos, 0);
@@ -1816,8 +1818,8 @@ function recibosView() {
   <label class="btn pri rec-add">+ Adicionar recibo<input type="file" accept="image/*,application/pdf" multiple data-recibo="aba" class="vh"></label>
   <p class="muted">Depois de escolher a foto ou o arquivo, você dá um nome e decide: ligar a um lançamento que já existe (de qualquer data), lançar um gasto novo com ele, ou guardar avulso. Foto é comprimida; PDF até 650 KB.</p>
   <h4>Filtrar</h4><input id="recq" type="search" placeholder="Nome do recibo" value="${esc(f.q)}" autocomplete="off">
-  <div class="row"><label>Anexado de<input id="recde" type="date" value="${esc(f.de)}"></label><label>até<input id="recate" type="date" value="${esc(f.ate)}"></label></div>
-  <button class="linkbtn" data-act="recLimpar">Limpar filtros</button>
+  <label>Mês em que foi anexado<select id="recmes">${opt([['', 'Todos os meses']].concat([...meses].sort().reverse().map(m => [m, F.nomeMes(m)])), f.mes || '')}</select></label>
+  ${f.q || f.mes ? '<button class="linkbtn" data-act="recLimpar">Limpar filtros</button>' : ''}
   <h3>Ligados a lançamentos</h3><div id="reclig">${recLigadosHTML(itens)}</div>
   <h3>Avulsos (sem lançamento)</h3><p class="muted">Não entram em nenhum total.</p><div id="recav"><p class="muted">Carregando…</p></div>
   <p class="muted">Os arquivos ficam neste aparelho e, com a sincronização ligada, chegam ao celular do outro. O backup (Mais › Backup) não leva os arquivos dos recibos.</p></section>`;
@@ -1829,7 +1831,7 @@ function recLigadosHTML(itens) {
 }
 async function carregarAvulsos() {
   const d = document.getElementById('recav'); if (!d) return; let A0 = [];
-  try { A0 = (await recTodos()).filter(r => !r.del && !r.lancId); } catch (e) { d.innerHTML = '<p class="warnline">Este navegador não deixou ler os recibos guardados.</p>'; return; }
+  try { A0 = (await recTodos()).filter(r => !r.del && !r.lancId); const ms = [...new Set(A0.filter(r => r.em).map(r => r.em.slice(0, 7)))]; const novo = ms.some(m => !(ui.recMesesAv || []).includes(m)); ui.recMesesAv = ms; if (novo && document.getElementById('recmes') && !document.activeElement.id) { const sel = document.getElementById('recmes'); for (const m of ms) if (![...sel.options].some(o => o.value === m)) sel.add(new Option(F.nomeMes(m), m)); } } catch (e) { d.innerHTML = '<p class="warnline">Este navegador não deixou ler os recibos guardados.</p>'; return; }
   A0 = A0.filter(r => recFiltro(r.desc || r.nome, r.em)).sort((a, b) => (a.em || '') < (b.em || '') ? 1 : -1);
   const el = document.getElementById('recav'); if (!el) return;
   el.innerHTML = A0.map(r => `<div class="li"><span>${r.tipo === 'pdf' ? '📄' : '🖼️'} <b>${esc(semExt(r.desc || r.nome))}</b><small>anexado ${r.em ? brDate(r.em) : '—'}${r.data && r.data !== r.em ? ' · recibo de ' + brDate(r.data) : ''}${r.por ? ' · ' + esc(nomePerfil(r.por)) : ''}</small></span><button class="sm" data-act="verRecibo" data-id="${esc(r.id)}" data-l="">Ver</button><button class="sm" data-act="recRenomear" data-id="${esc(r.id)}" data-l="">Renomear</button><button class="sm" data-act="recLigarAvulso" data-id="${esc(r.id)}">Ligar a lançamento</button><button class="sm danger" data-act="tirarAvulso" data-id="${esc(r.id)}">Remover</button></div>`).join('') || '<p class="muted">Nenhum recibo avulso' + (ui.recF && (ui.recF.q || ui.recF.de || ui.recF.ate) ? ' com esses filtros' : '') + '.</p>';
@@ -2241,7 +2243,7 @@ const act = {
   limparFiltro: () => { ui.filtro = { q: '', mes: '', tipo: '', conferir: false }; render(); },
   buscaAbrir: () => { sheet(`<h3>O que você quer fazer?</h3><input id="ajq2" type="search" placeholder="Ex.: foto de perfil, lançar um gasto, backup" value="${esc(ui.ajq || '')}" autocomplete="off" aria-label="O que você quer fazer?"><div id="ajres2">${ajudaRes(ui.ajq || '')}</div>`); const i = document.getElementById('ajq2'); if (i) { i.focus(); i.select(); } },
   recPasso: e => { if (document.getElementById('rnome')) aplicarNomeAba(); ui.recPasso = e.dataset.v; sheet(recAbaSheet()); },
-  recLimpar: () => { ui.recF = { q: '', de: '', ate: '' }; render(); },
+  recLimpar: () => { ui.recF = { q: '', mes: '' }; render(); },
   recRenomear: async e => { const r = await recGet(e.dataset.id).catch(() => null); const l = e.dataset.l ? F.byId(st.lanc, e.dataset.l) : null; const m = l && (l.recibos || []).find(x => x.id === e.dataset.id);
     const atual = semExt((m && m.nome) || (r && (r.desc || r.nome)) || ''); ui.recRen = { id: e.dataset.id, l: e.dataset.l };
     sheet(`<h3>Renomear recibo</h3><label>Nome<input id="rren" value="${esc(atual)}"></label><button class="pri" data-act="recRenOk">Salvar</button>`); },
@@ -2355,7 +2357,7 @@ document.addEventListener('click', e => {
   if (t.id === 'sheet' && e.target !== t) return;
   const f = act[t.dataset.act]; if (f) { e.preventDefault(); try { const r = f(t); if (r && r.catch) r.catch(err => toast('Erro: ' + err.message)); } catch (err) { toast('Erro: ' + err.message); console.error(err); } }
 });
-document.addEventListener('input', e => { if (['recq', 'recde', 'recate'].includes(e.target.id)) { ui.recF = ui.recF || {}; ui.recF[{ recq: 'q', recde: 'de', recate: 'ate' }[e.target.id]] = e.target.value; const d = document.getElementById('reclig'); if (d) d.innerHTML = recLigadosHTML(); carregarAvulsos(); }
+document.addEventListener('input', e => { if (e.target.id === 'recq') { ui.recF = ui.recF || {}; ui.recF.q = e.target.value; const d = document.getElementById('reclig'); if (d) d.innerHTML = recLigadosHTML(); carregarAvulsos(); }
   if (e.target.id === 'rbq') { ui.recBusca = e.target.value; const r = document.getElementById('rblist'); if (r) r.innerHTML = escolherLancHTML(); } if (e.target.id === 'ajq' || e.target.id === 'ajq2') { ui.ajq = e.target.value; const r = document.getElementById(e.target.id === 'ajq' ? 'ajres' : 'ajres2'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
 document.addEventListener('change', async e => {
   const t = e.target;
@@ -2371,6 +2373,7 @@ document.addEventListener('change', async e => {
     if (pacote.app === 'financas-madu-vini' && pacote.dados) return toast('Isto é um backup: use Backup › Restaurar');
     pacote.origem = pacote.origem || t.files[0].name; ui.prev = F.prepararImportacao(st, pacote); render();
   }
+  if (t.id === 'recmes') { ui.recF = ui.recF || {}; ui.recF.mes = t.value; render(); }
   if (t.dataset && t.dataset.recibo && t.files.length) { const alvo = t.dataset.recibo; const fs = [...t.files]; t.value = ''; const recs = [];
     for (const f of fs) { try { recs.push(await prepararRecibo(f)); } catch (err) { toast(err.message); } }
     if (!recs.length) return;
@@ -2393,7 +2396,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '64dbc30c9f'; window.FMV_VER_DATA = '16/12/2026 09:00';
+<script>window.FMV_VER = '6cbca718c7'; window.FMV_VER_DATA = '16/12/2026 09:14';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
