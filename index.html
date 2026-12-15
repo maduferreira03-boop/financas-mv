@@ -100,6 +100,8 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 <div id="sheet" hidden><div class="in"></div></div>
 <div id="toast" hidden></div>
 <script>window.FMV_EXTERNO=1;</script>
+<script src="fb/firebase-app-compat.js"></script><script src="fb/firebase-auth-compat.js"></script><script src="fb/firebase-firestore-compat.js"></script><script src="config.js"></script>
+
 <script>
 /* Finanças Madu & Vini — núcleo de cálculo (sem interface).
    Dinheiro em centavos inteiros. Datas 'AAAA-MM-DD' no fuso Australia/Sydney. */
@@ -305,8 +307,9 @@ function gerarOcorrencias(st, hoje, dias) {
       if ((c.pausas || []).some(p => d >= p.de && (!p.ate || d <= p.ate))) continue; // pausada nesse período
       const id = c.id + '@' + d;
       if (st.oc.some(o => o.id === id)) continue;
-      st.oc.push(touch({ id, compId: c.id, vencOriginal: d, venc: d, valor: c.valor, estimado: c.estimado || c.valor === null,
-        cancelada: false, autoConfirmar: !!c.debitoAuto, hist: [] }));
+      // upd 1: um vencimento recém-gerado nunca sobrescreve a versão editada que veio do outro aparelho
+      st.oc.push({ id, compId: c.id, vencOriginal: d, venc: d, valor: c.valor, estimado: c.estimado || c.valor === null,
+        cancelada: false, autoConfirmar: !!c.debitoAuto, hist: [], upd: 1 });
       novas++;
     }
   }
@@ -882,6 +885,12 @@ async function pump() {
   if (writing || !cloud || !syncOn) return; writing = true;
   try {
     while (queue.size) {
+      if (cloud.collection('casal').setMany && queue.size > 3) { // envio em lotes (Firebase): muito mais rápido no primeiro envio
+        const lote = [...queue.entries()].slice(0, 400); syncMsg = 'Enviando ' + queue.size + ' alteração(ões)…'; badge();
+        try { await cloud.collection('casal').setMany(lote.map(([key, o]) => [key, { k: key.split('~')[0], upd: o.upd || 0, o: JSON.parse(JSON.stringify(o)) }])); for (const [key, o] of lote) { if (queue.get(key) === o) queue.delete(key); synced[key] = o.upd || 0; } try { localStorage.setItem('fmv-synced', JSON.stringify(synced)); } catch (e) { } }
+        catch (e) { if (e && (e.code === 'unavailable' || e.code === 'resource-exhausted')) { await new Promise(r => setTimeout(r, 3000)); continue; } syncMsg = 'Sincronização falhou (' + (e && e.code || 'erro') + '). Os dados continuam salvos neste aparelho.'; syncOn = false; break; }
+        continue;
+      }
       const [key, o] = queue.entries().next().value; queue.delete(key);
       syncMsg = 'Enviando ' + (queue.size + 1) + ' alteração(ões)…'; badge();
       try { await cloud.collection('casal').doc(key).set({ k: key.split('~')[0], upd: o.upd || 0, o: JSON.parse(JSON.stringify(o)) }); synced[key] = o.upd || 0; }
@@ -949,9 +958,46 @@ function applyRemote(snap) {
     synced[key] = Math.max(synced[key] || 0, b.upd || 0);
   }
   if (mudou) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } render(); }
-  if (!snap.metadata.fromCache) { syncMsg = snap.empty ? 'Nuvem do casal vazia: toque em "Enviar dados" em Mais › Sincronização.' : 'Sincronizado com o casal'; badge(); enqueueChanges(); }
+  if (!snap.metadata.fromCache) { if (!writing && !queue.size) syncMsg = snap.empty && !snap.incremental ? 'Nuvem do casal vazia: toque em "Enviar dados" em Mais › Sincronização.' : 'Sincronizado com o casal'; badge(); enqueueChanges(); }
+}
+/* ---------- nuvem fora do Claude: Firebase (login por e-mail, Firestore) ---------- */
+let fb = null, fbUser = null, fbMsg = '';
+const fbAtivo = () => !!(window.FMV_EXTERNO && window.firebase && window.FMV_FB_CONFIG);
+function fbErro(e) {
+  const c = (e && e.code) || '';
+  return ({ 'auth/invalid-email': 'E-mail inválido.', 'auth/missing-password': 'Digite a senha.', 'auth/weak-password': 'Senha fraca: use pelo menos 8 caracteres.',
+    'auth/email-already-in-use': 'Este e-mail já tem conta: use Entrar.', 'auth/invalid-credential': 'E-mail ou senha incorretos.', 'auth/wrong-password': 'E-mail ou senha incorretos.',
+    'auth/user-not-found': 'Não existe conta com este e-mail: use Criar conta.', 'auth/too-many-requests': 'Muitas tentativas. Espere alguns minutos.',
+    'auth/network-request-failed': 'Sem internet.', 'permission-denied': 'Este login não tem acesso aos dados do casal.' })[c] || ('Erro: ' + (c || (e && e.message) || 'desconhecido'));
+}
+function iniciarFirebase() {
+  const app = firebase.initializeApp(window.FMV_FB_CONFIG); const auth = firebase.auth(); const db = firebase.firestore();
+  if (window.FMV_FB_EMU) { auth.useEmulator(window.FMV_FB_EMU.auth, { disableWarnings: true }); db.useEmulator(window.FMV_FB_EMU.host, window.FMV_FB_EMU.port); }
+  fb = { app, auth, db, adaptador: null };
+  const col = () => db.collection('casal');
+  const adaptador = { collection: () => ({
+    onSnapshot: (cb, err) => {
+      let since = 0; try { since = juncaoOk ? +(localStorage.getItem('fmv-fb-since') || 0) : 0; } catch (e) { }
+      const q = since ? col().where('srv', '>', firebase.firestore.Timestamp.fromMillis(since)) : col();
+      return q.onSnapshot({ includeMetadataChanges: false }, s => {
+        let max = since; for (const d of s.docs) { const t = d.get('srv'); if (t && t.toMillis() > max) max = t.toMillis(); }
+        if (max > since && !s.metadata.hasPendingWrites) try { localStorage.setItem('fmv-fb-since', String(max - 1)); } catch (e) { }
+        cb({ docs: s.docs, empty: s.empty, metadata: s.metadata, incremental: !!since });
+      }, e => err({ code: e.code === 'permission-denied' ? 'permission-denied' : e.code }));
+    },
+    doc: id => ({ set: obj => col().doc(id).set(Object.assign({}, obj, { srv: firebase.firestore.FieldValue.serverTimestamp() })) }),
+    setMany: async lista => { const b = db.batch(); for (const [id, obj] of lista) b.set(col().doc(id), Object.assign({}, obj, { srv: firebase.firestore.FieldValue.serverTimestamp() })); await b.commit(); }
+  }) };
+  fb.adaptador = adaptador;
+  auth.onAuthStateChanged(u => {
+    fbUser = u;
+    if (u && u.emailVerified) { cloud = adaptador; if (syncOn) ligarSync(); else { syncMsg = 'Entrou. Ligue a sincronização.'; } }
+    else { if (unsub) { unsub(); unsub = null; } cloud = null; }
+    render();
+  });
 }
 async function iniciarNuvem() {
+  if (fbAtivo()) { try { iniciarFirebase(); } catch (e) { fbMsg = 'Não deu para iniciar a nuvem: ' + e.message; } return; }
   if (!window.claude || !window.claude.use) return;
   try {
     cloud = await window.claude.use('db');
@@ -965,11 +1011,11 @@ function ligarSync() {
   if (!cloud || unsub) return; syncMsg = 'Conectando à nuvem do casal…'; badge();
   timer = setTimeout(() => { syncMsg = 'Nuvem do casal sem resposta; usando os dados deste aparelho.'; badge(); }, 10000);
   unsub = cloud.collection('casal').onSnapshot(s => { if (!s.metadata.fromCache) clearTimeout(timer); applyRemote(s); },
-    e => { clearTimeout(timer); syncMsg = 'Sem acesso à nuvem do casal (' + (e && e.code) + '). Dados seguem salvos neste aparelho.'; unsub = null; badge(); });
+    e => { clearTimeout(timer); syncMsg = (e && e.code === 'permission-denied' ? 'Este login não tem acesso aos dados do casal' : 'Sem acesso à nuvem do casal (' + (e && e.code) + ')') + '. Dados seguem salvos neste aparelho.'; unsub = null; badge(); });
 }
 function badge() {
   const b = $('#badge'); if (!b) return;
-  const t = window.FMV_EXTERNO ? (persist === 'memoria' ? 'Cópia externa · não está salvando' : 'Cópia fora do Claude · salvo só neste aparelho') : persist === 'memoria' ? 'Não está salvando: faça backup' : (syncOn && cloud ? syncMsg || 'Sincronizado' : 'Salvo só neste aparelho');
+  const t = window.FMV_EXTERNO && !(cloud && syncOn) ? (persist === 'memoria' ? 'Não está salvando: faça backup' : fbAtivo() ? (fbUser ? 'Salvo só neste aparelho · sincronização desligada' : 'Salvo só neste aparelho · entre para sincronizar') : 'Cópia fora do Claude · salvo só neste aparelho') : persist === 'memoria' ? 'Não está salvando: faça backup' : (syncOn && cloud ? syncMsg || 'Sincronizado' : 'Salvo só neste aparelho');
   b.textContent = t; b.className = 'badge ' + (persist === 'memoria' ? 'bad' : (syncOn && cloud ? 'ok' : ''));
 }
 
@@ -1028,7 +1074,7 @@ function inicio() {
   const rec = p.recSemana; const maxR = Math.max(rec.Madu, rec.Vini, 1);
   return `${ui.juncao ? '<section class="card warnbox"><h3>Sincronização esperando você</h3><p>A nuvem do casal e este aparelho têm dados diferentes. Nada foi juntado ainda.</p><a class="btn pri" href="#sync">Revisar junção</a></section>' : ''}<section class="hero"><div class="chips">${chips}</div><h2>Quanto fica livre</h2>${big}
   <div class="grid3"><div><span>Saldo real confirmado</span><b>${A(p.real)}</b></div><div><span>Projeção com receitas previstas</span><b>${A(p.projecao)}</b></div><div><span>Livre hoje (sem reservas)</span><b>${A(p.livreHoje)}</b></div></div></section>
-  ${window.FMV_EXTERNO ? '<section class="card warnbox"><h3>Esta é a cópia fora do Claude</h3><p>Ela existe para buscar a cotação automaticamente. Ela não sincroniza com o app do Claude nem entre celulares: o que for lançado aqui fica só neste aparelho. Use o app do Claude no dia a dia.</p></section>' : ''}
+  ${window.FMV_EXTERNO && !(cloud && syncOn) ? (fbAtivo() ? '<section class="card warnbox"><h3>Sincronização do casal</h3><p>Entre com seu e-mail para ver e lançar os mesmos dados no celular do Vini e no seu.</p><a class="btn pri" href="#sync">Entrar</a></section>' : '<section class="card warnbox"><h3>Esta é a cópia fora do Claude</h3><p>Ela não sincroniza com o app do Claude nem entre celulares: o que for lançado aqui fica só neste aparelho.</p></section>') : ''}
   ${p.lacunas.length ? `<section class="card warnbox"><h3>Faltam dados</h3><ul>${p.lacunas.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
   ${p.deficit.length ? `<section class="card badbox"><h3>O que explica o déficit de ${A(-p.livreApos)}</h3><ul class="plain">${p.deficit.slice(0, 8).map(d => `<li><span>${esc(d.nome)} · ${brDate(d.venc)}${d.atrasada ? ' · atrasada' : ''}</span><b>${A(d.valor)}</b></li>`).join('')}</ul></section>` : ''}
   <section class="card"><h3>Recebido nesta semana <small>${brDate(p.ws)} a ${brDate(p.we)}</small></h3>
@@ -1360,21 +1406,35 @@ function backup() {
   ${r ? (r.ok ? `<div class="okbox"><p>Backup íntegro de ${esc(r.exportadoEm)}: ${esc(Object.entries(r.contagem).map(([k, v]) => v + ' ' + k).join(', '))}.</p><button class="danger" data-act="confirmarRestore">Substituir os dados atuais por este backup</button></div>`
     : `<p class="warnline">${esc(r.erro)}</p>`) : ''}</section>`;
 }
+function juncaoHTML() { return ui.juncao ? (() => { const j = ui.juncao; const cnt = arr => { const c = {}; for (const [k] of arr) c[k] = (c[k] || 0) + 1; return Object.entries(c).map(([k, v]) => v + ' ' + ({ lanc: 'lançamentos', comp: 'contas', meta: 'metas', plano: 'parcelamentos', fech: 'fechamentos' }[k] || k)).join(', ') || 'nada'; };
+    return `<div class="card warnbox"><h3>Antes de juntar</h3><p>A nuvem do casal já tem <b>${j.remotos}</b> registros. Este aparelho tem registros que não estão lá:</p>
+    <ul><li>Só neste aparelho: ${esc(cnt(j.so))}</li><li>Prováveis duplicatas (mesma data, valor e categoria de algo que já está na nuvem): ${esc(cnt(j.dup))}</li></ul>
+    ${j.dup.length ? `<details><summary>Ver duplicatas prováveis</summary>${j.dup.filter(([k]) => k === 'lanc').slice(0, 80).map(([, l]) => `<p class="muted">${brDate(l.data)} · ${esc(l.categoria)} · ${A(l.valor, l.moeda)}</p>`).join('')}</details>` : ''}
+    <div class="row"><button class="pri" data-act="juntar" data-v="semdup">Juntar sem as duplicatas</button><button data-act="juntar" data-v="tudo">Juntar tudo</button><button class="danger" data-act="juntar" data-v="nuvem">Usar só a nuvem (descarta o que é só deste aparelho)</button></div>
+    <p class="muted">Faça um backup deste aparelho antes de escolher. Nada é enviado nem apagado até você tocar num botão.</p></div>`; })() : ''; }
 function syncView() {
-  if (window.FMV_EXTERNO) return `<section class="card"><h2>Onde ficam os dados</h2><p><b>Só neste aparelho.</b> Esta versão (fora do Claude) salva tudo no armazenamento do próprio app no iPhone. Ela não sincroniza com o celular do Vini nem com o app no Claude, e não envia nada para servidor nenhum: a única conexão é a busca da cotação.</p>
-  <p>No iPhone, o app aberto pelo ícone da Tela de Início tem um armazenamento separado do Safari: o que for lançado no Safari não aparece no ícone, e vice-versa. Use sempre pelo ícone.</p>
-  <p>Apagar o ícone ou limpar os dados de sites no iPhone apaga esses dados. Faça backup toda semana em Mais › Backup.</p></section>`;
+  if (window.FMV_EXTERNO && fbAtivo()) {
+    const emails = (window.FMV_FB_EMAILS || []).join(' e ');
+    const conta = !fbUser ? `<h3>Entrar</h3><p class="muted">Só ${esc(emails)} têm acesso. Na primeira vez, toque em Criar conta, escolha uma senha (só você sabe) e confirme o e-mail pelo link que chega na caixa de entrada.</p>
+      <label>E-mail<input id="fbe" type="email" autocomplete="username" inputmode="email"></label><label>Senha<input id="fbs" type="password" autocomplete="current-password"></label>
+      <div class="row"><button class="pri" data-act="fbEntrar">Entrar</button><button data-act="fbCriar">Criar conta</button><button data-act="fbEsqueci">Esqueci a senha</button></div>`
+      : !fbUser.emailVerified ? `<h3>Confirme seu e-mail</h3><p>Enviamos um link para <b>${esc(fbUser.email)}</b>. Abra o link e depois toque em “Já confirmei”. Veja também a pasta de spam.</p>
+      <div class="row"><button class="pri" data-act="fbConfirmei">Já confirmei</button><button data-act="fbReenviar">Reenviar link</button><button data-act="fbSair">Sair</button></div>`
+      : `<p>Conectado como <b>${esc(fbUser.email)}</b>. <button class="sm" data-act="fbSair">Sair</button></p>`;
+    return `<section class="card"><h2>Sincronização do casal</h2>${fbMsg ? `<p class="warnline">${esc(fbMsg)}</p>` : ''}${conta}
+    ${fbUser && fbUser.emailVerified ? `<p>Estado: <b>${esc(syncMsg || 'pronta')}</b></p>
+    ${cloud && syncOn ? `<p>Alterações deste aparelho ainda não enviadas: <b>${pendentes()}</b>. Cada lançamento mostra “não sincronizado” enquanto não chegar na nuvem.</p>` : ''}
+    ${juncaoHTML()}
+    <div class="row">${cloud ? (syncOn ? `<button data-act="syncOff">Desligar sincronização</button><button data-act="syncPush">Reenviar tudo deste aparelho</button>` : `<button class="pri" data-act="syncOn">Ligar sincronização</button>`) : ''}</div>` : ''}</section>
+    <section class="card"><h3>Onde ficam os dados</h3><p>Em cada aparelho (no armazenamento do app) e, com a sincronização ligada, num banco do Google Firebase do projeto de vocês. As regras do banco só deixam ler e gravar quem entrou com um dos dois e-mails confirmados. Quem só tiver o link não vê nada.</p>
+    <p class="muted">No iPhone, o app aberto pelo ícone tem armazenamento separado do Safari: entre também pelo ícone. Faça backup de vez em quando em Mais › Backup.</p></section>`;
+  }
   return `<section class="card"><h2>Onde ficam os dados</h2>
   <p><b>Neste aparelho:</b> tudo é salvo no armazenamento deste navegador (${persist === 'local' ? 'funcionando' : 'indisponível agora — faça backup'}). Limpar os dados do navegador apaga essa cópia.</p>
   <p><b>Nuvem do casal (opcional):</b> quando ligada, cada registro também vai para o armazenamento privado deste app no Claude. Só quem tem acesso de Colaborador ou Editor ao app lê esses dados; ninguém com link de visualização. Para o Vini usar, a Madu compartilha o app com ele individualmente como Colaborador. Nenhuma senha de banco é pedida ou guardada.</p>
   <p>Estado: <b>${esc(syncMsg || (cloud ? 'disponível' : 'indisponível nesta visualização'))}</b></p>
   ${cloud && syncOn ? `<p>Alterações deste aparelho ainda não enviadas: <b>${pendentes()}</b>. Cada lançamento mostra a etiqueta “não sincronizado” enquanto não chegar na nuvem.</p>` : ''}
-  ${ui.juncao ? (() => { const j = ui.juncao; const cnt = arr => { const c = {}; for (const [k] of arr) c[k] = (c[k] || 0) + 1; return Object.entries(c).map(([k, v]) => v + ' ' + ({ lanc: 'lançamentos', comp: 'contas', meta: 'metas', plano: 'parcelamentos', fech: 'fechamentos' }[k] || k)).join(', ') || 'nada'; };
-    return `<div class="card warnbox"><h3>Antes de juntar</h3><p>A nuvem do casal já tem <b>${j.remotos}</b> registros. Este aparelho tem registros que não estão lá:</p>
-    <ul><li>Só neste aparelho: ${esc(cnt(j.so))}</li><li>Prováveis duplicatas (mesma data, valor e categoria de algo que já está na nuvem): ${esc(cnt(j.dup))}</li></ul>
-    ${j.dup.length ? `<details><summary>Ver duplicatas prováveis</summary>${j.dup.filter(([k]) => k === 'lanc').slice(0, 80).map(([, l]) => `<p class="muted">${brDate(l.data)} · ${esc(l.categoria)} · ${A(l.valor, l.moeda)}</p>`).join('')}</details>` : ''}
-    <div class="row"><button class="pri" data-act="juntar" data-v="semdup">Juntar sem as duplicatas</button><button data-act="juntar" data-v="tudo">Juntar tudo</button><button class="danger" data-act="juntar" data-v="nuvem">Usar só a nuvem (descarta o que é só deste aparelho)</button></div>
-    <p class="muted">Faça um backup deste aparelho antes de escolher. Nada é enviado nem apagado até você tocar num botão.</p></div>`; })() : ''}
+  ${juncaoHTML()}
   <div class="row">${cloud ? (syncOn ? `<button data-act="syncOff">Desligar sincronização</button><button class="pri" data-act="syncPush">Enviar dados deste aparelho</button>` : `<button class="pri" data-act="syncOn">Ligar sincronização</button>`) : ''}</div>
   <p class="muted">Conflitos: vale a alteração mais recente de cada registro. Os dois celulares mexendo no mesmo lançamento ao mesmo tempo pode perder a edição mais antiga.</p></section>`;
 }
@@ -1669,6 +1729,15 @@ const act = {
   syncOn: () => { syncOn = true; try { localStorage.setItem('fmv-sync', 'on'); } catch (e) { } ligarSync(); render(); },
   syncOff: () => { syncOn = false; try { localStorage.setItem('fmv-sync', 'off'); } catch (e) { } if (unsub) { unsub(); unsub = null; } syncMsg = 'Sincronização desligada.'; render(); },
   juntar: e => concluirJuncao(e.dataset.v),
+  fbEntrar: async () => { fbMsg = ''; try { await fb.auth.signInWithEmailAndPassword(val('fbe').trim(), val('fbs')); } catch (e) { fbMsg = fbErro(e); render(); } },
+  fbCriar: async () => { fbMsg = ''; const em = val('fbe').trim().toLowerCase(); const ok = (window.FMV_FB_EMAILS || []).map(x => x.toLowerCase());
+    if (ok.length && !ok.includes(em)) { fbMsg = 'Este e-mail não está liberado. Use ' + ok.join(' ou ') + '.'; return render(); }
+    if (val('fbs').length < 8) { fbMsg = 'Use uma senha com pelo menos 8 caracteres.'; return render(); }
+    try { const c = await fb.auth.createUserWithEmailAndPassword(em, val('fbs')); await c.user.sendEmailVerification({ url: location.origin + location.pathname + '#sync' }); toast('Conta criada. Confirme o e-mail.'); } catch (e) { fbMsg = fbErro(e); render(); } },
+  fbEsqueci: async () => { fbMsg = ''; const em = val('fbe').trim(); if (!em) { fbMsg = 'Digite o e-mail primeiro.'; return render(); } try { await fb.auth.sendPasswordResetEmail(em); fbMsg = 'Enviamos um link para criar uma nova senha.'; } catch (e) { fbMsg = fbErro(e); } render(); },
+  fbReenviar: async () => { try { await fbUser.sendEmailVerification({ url: location.origin + location.pathname + '#sync' }); toast('Link reenviado'); } catch (e) { fbMsg = fbErro(e); render(); } },
+  fbConfirmei: async () => { try { await fbUser.reload(); await fbUser.getIdToken(true); fbUser = fb.auth.currentUser; if (fbUser.emailVerified) { fbMsg = ''; cloud = fb.adaptador; if (syncOn) ligarSync(); else syncMsg = 'E-mail confirmado. Ligue a sincronização.'; } else fbMsg = 'Ainda não aparece como confirmado. Abra o link do e-mail e tente de novo.'; } catch (e) { fbMsg = fbErro(e); } render(); },
+  fbSair: async () => { syncOn = false; try { localStorage.setItem('fmv-sync', 'off'); } catch (e) { } if (unsub) { unsub(); unsub = null; } cloud = null; await fb.auth.signOut(); },
   syncPush: () => { synced = {}; enqueueChanges(); toast('Enviando para a nuvem do casal…'); },
   conferirColado: async () => { const t = val('restTxt').trim(); if (!t) return toast('Cole o texto do backup'); ui.restore = await F.verificarBackup(t); render(); },
   compartilhar: async () => { try { await navigator.share({ files: [ui.share], title: ui.share.name }); } catch (e) { if (e && e.name !== 'AbortError') toast('Não deu para compartilhar; use Baixar ou Copiar'); } },
