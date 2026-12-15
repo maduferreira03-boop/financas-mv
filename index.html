@@ -103,6 +103,8 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .gd-name{display:block!important;width:100%;background:none!important;border:0!important;padding:0!important;box-shadow:none!important;min-height:0!important;text-align:start;color:inherit;font:inherit;cursor:pointer;min-width:0}.gd-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gd-name small{display:block;color:var(--mut);font-weight:400;white-space:normal}.gd-val{white-space:nowrap}
 .card .linkbtn,#sheet .linkbtn{color:var(--acc);padding:6px 0;min-height:36px}
 .mover{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.mover span{flex:1 1 100%;font-weight:700;font-size:14px}
+.meta-i{display:block;color:inherit;text-decoration:none;padding:10px 0;border-bottom:1px solid var(--line)}.meta-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.meta-h span{color:var(--mut);font-weight:700}
+.meta-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;font-size:13px;color:var(--mut)}.meta-n b{display:block;color:var(--ink);font-size:14px}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -485,7 +487,7 @@ function resumoPlano(st, pl, hoje) {
 }
 
 /* ---------- metas e reservas ---------- */
-// meta: {id,nome,tipo:'reserva'|'compra'|'divida',responsaveis,prioridade,alvo,moeda,prazo,semanal,pausada,saldoInicial,confirmadoOrigem}
+// meta: {id,nome,tipo:'reserva'|'compra'|'reposicao'|'divida',responsaveis,prioridade,alvo,moeda,prazo,semanal,pausada,saldoInicial,confirmadoOrigem}
 function addMeta(st, m) {
   const x = Object.assign({ id: uid('M'), nome: '', tipo: 'reserva', responsaveis: 'Casal', prioridade: 2, alvo: null, moeda: 'AUD', prazo: null,
     semanal: null, pausada: false, saldoInicial: 0, confirmadoOrigem: null, notas: '', conferir: [], hist: [] }, m);
@@ -595,6 +597,11 @@ function quitarMeta(st, metaId, data, id) {
 function ultimoPagamentoMeta(st, m) { const h = saldoMeta(st, m).hist.filter(l => !l.quitacao && (l.realizado || 0) > 0).map(l => l.data).sort(); return h.length ? h[h.length - 1] : null; }
 // Ajuste único pedido pela Madu em 15/12/2026 para as metas importadas da planilha 2026:
 // iPad Madu, iPad Vini, Óculos e Câmera estão quitados; Serasa (Madu e Vini) não teve nada pago; iPhone segue em aberto.
+function ajustarIphone(st) { // 15/12: a meta do iPhone é reposição de dinheiro usado da reserva (só muda o tipo; valores e registros iguais)
+  if (st.settings.ajusteIphone) return false; const m = byId(st.meta, 'iphone'); if (!m || m.del) return false;
+  if (m.tipo === 'compra') { m.tipo = 'reposicao'; m.hist.push({ em: todayISO(), acao: 'tipo: repor dinheiro usado' }); touch(m); }
+  st.settings.ajusteIphone = todayISO(); touch(st.settings); return true;
+}
 function ajustarMetas2026(st) {
   if (st.settings.ajusteMetas2026) return false;
   const ids = ['ipad-madu', 'ipad-vini', 'oculos', 'camera', 'serasa-madu', 'serasa-vini'];
@@ -958,7 +965,7 @@ function demo(st, hoje) {
 
 const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
-  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
+  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
   exportarCSV, lerCSV, CSV_COLS, gerarBackup, verificarBackup, sha256, exportarICS, demo, fingerprint, gastoCategoria, hashStr, contagem };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMV = api;
@@ -1200,7 +1207,7 @@ async function baixar(nome, texto, tipo) {
 const VIEWS = { meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.gerarOcorrencias(st, hoje);
-  if (F.ajustarMetas2026(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
+  if (F.ajustarMetas2026(st) | F.ajustarIphone(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
   if (ui.ano && ui.mes) { const fim = F.addDays(F.addMonths(ui.ano + '-' + String(ui.mes).padStart(2, '0') + '-01', 1), -1); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   $('#main').innerHTML = fn();
@@ -1223,10 +1230,7 @@ function inicio() {
    <h3>Próximas ${esc(p.H.rotulo)}</h3>${vencLista(p.proximas) || '<p class="muted">Nada vence nesse período.</p>'}
    ${p.parcelas.length ? '<h3>Parcelas no período</h3>' + p.parcelas.map(x => `<div class="li"><span>${esc(x.plano.nome)} ${x.pa.n}/${x.plano.parcelas.length} · ${brDate(x.pa.venc)}</span><b>${A(x.pa.restante)}</b><button class="sm" data-act="pagarParcela" data-id="${esc(x.plano.id)}" data-n="${x.pa.n}">Pagar</button></div>`).join('') : ''}
    <div class="kv tot"><span>Total de compromissos</span><b>${A(p.totVenc)}</b></div></section>
-  ${(() => { const g = reservaGeral(); if (!g) return ''; const s = F.saldoMeta(st, g); return `<section class="card"><h3>Reserva Geral</h3><div class="kv"><span>Saldo</span><b>${A(s.saldo)}</b></div><div class="kv"><span>Conta · cash</span><b>${A(s.conta)} · ${A(s.cash)}</b></div><a class="btn" href="#guardado">Dinheiro guardado</a></section>`; })()}
-  <section class="card"><h3>Dinheiro separado</h3><div class="kv"><span>Em reservas e metas</span><b>${A(p.separado)}</b></div>
-   <div class="kv"><span>Aporte previsto (${p.semanasH} sem.)</span><b>${A(p.aportePrev)}</b></div>
-   ${p.metasAtivas.map(x => `<div class="li"><span>${esc(x.m.nome)}</span><b>${A(x.sg)}/sem</b></div>`).join('')}<a class="btn" href="#metas">Metas e reservas</a></section>
+  ${metasInicioHTML()}
   ${lem.length ? `<section class="card"><h3>Avisos de vencimento</h3><p class="muted">Avisos aparecem aqui quando o app está aberto. Para avisos com o app fechado, exporte o calendário em Contas.</p>${lem.map(x => `<div class="li"><span>${x.tipo === 'atrasada' ? '⚠ ' : ''}${esc(x.v.comp.nome)} · ${x.tipo === 'hoje' ? 'vence hoje' : x.tipo === 'antes' ? 'vence em ' + x.dias + ' dia(s)' : 'atrasada desde ' + F.fmtBR(x.v.oc.venc)}</span></div>`).join('')}</section>` : ''}
   <section class="row big-actions"><a class="btn pri" href="#fechar">Fechar a semana</a><a class="btn" href="#relatorios">Relatórios</a></section>`;
 }
@@ -1258,6 +1262,14 @@ function contasSemHTML() {
   <h4>Ainda a pagar <b>${A(r.falta)}</b></h4>${r.aPagar.length ? r.aPagar.map(x => linha(x, false)).join('') : '<p class="muted">Nada a pagar nesta semana.</p>'}
   <h4>Já pago <b>${A(r.pago)}</b></h4>${r.pagos.length ? r.pagos.map(x => linha(x, true)).join('') : '<p class="muted">Nenhum pagamento nesta semana.</p>'}
   <div class="kv tot"><span>Gastos da semana</span><b>${A(r.gastos)}</b></div><button data-act="fechar">Fechar</button></div>`;
+}
+const PAGO_ROT = { compra: 'Juntado / pago', divida: 'Pago', reposicao: 'Devolvido', reserva: 'Guardado' };
+function metasInicioHTML() {
+  const M = F.live(st.meta).filter(m => m.tipo !== 'reserva' && m.alvo > 0 && !F.metaConcluida(st, m)).sort((a, b) => (a.prioridade || 9) - (b.prioridade || 9));
+  return `<section class="card"><h3>Metas</h3>${M.length ? M.map(m => { const p = F.progressoMeta(st, m); const pago = p.s.confirmado;
+    return `<a class="meta-i" href="#metas"><div class="meta-h"><b>${esc(m.nome)}</b><span>${Math.round(Math.min(1, p.pct) * 100)}%</span></div>${bar(p.barra, 1, 'a')}
+    <div class="meta-n"><span>Total <b>${A(m.alvo, m.moeda)}</b></span><span>${PAGO_ROT[m.tipo] || 'Pago'} <b>${A(pago, m.moeda)}</b></span><span>Falta <b>${A(p.falta, m.moeda)}</b></span></div></a>`; }).join('') : '<p class="muted">Nenhuma meta em andamento.</p>'}
+  <a class="btn" href="#metas">Ver metas</a></section>`;
 }
 function vencLista(arr) {
   return arr.map(v => `<div class="li"><span>${esc(v.comp.nome)} · ${brDate(v.oc.venc)} ${pill(v.status)}${v.oc.estimado && v.oc.valor !== null ? ' <span class="pill">estimado</span>' : ''}</span><b>${v.oc.valor === null ? '—' : A(v.restante)}</b><button class="sm" data-act="oc" data-id="${esc(v.oc.id)}">Abrir</button></div>`).join('');
@@ -1418,7 +1430,7 @@ function metas() {
   }
   const grupo = (tp, nome) => { const g = A0.filter(m => m.tipo === tp); return g.length ? `<h2>${nome}</h2>` + g.map(cardMeta).join('') : ''; };
   return tabs + `<section class="card"><p class="muted">Dinheiro guardado fica no total do casal mas não está livre. Compra parcelada e dívida aparecem separadas. Ao chegar a 100% do valor, a meta passa para Concluídas.</p><button class="pri" data-act="novaMeta">+ Nova meta ou reserva</button> <a class="btn" href="#parcelas">Parcelas e dívidas</a></section>
-  ${grupo('reserva', 'Dinheiro guardado')}${grupo('compra', 'Compras e empréstimos internos')}${grupo('divida', 'Dívidas sendo quitadas')}${A0.length ? '' : '<section class="card"><p class="muted">Nenhuma meta em andamento.</p></section>'}`;
+  ${grupo('reserva', 'Dinheiro guardado')}${grupo('compra', 'Compras futuras')}${grupo('reposicao', 'Repor dinheiro usado')}${grupo('divida', 'Dívidas sendo quitadas')}${A0.length ? '' : '<section class="card"><p class="muted">Nenhuma meta em andamento.</p></section>'}`;
 }
 function cardConcluida(m, c) {
   const p = F.progressoMeta(st, m); const val = m.tipo === 'reserva' ? p.s.saldo : p.s.confirmado;
@@ -1426,7 +1438,7 @@ function cardConcluida(m, c) {
   const quando = c && c.data ? brDate(c.data) : 'antes do primeiro registro no app';
   return `<section class="card meta concl"><h3>${esc(m.nome)} <span class="pill ok">Concluída</span></h3>
   <div class="kv"><span>Valor total</span><b>${A(m.alvo, m.moeda)}</b></div>
-  <div class="kv"><span>${m.tipo === 'reserva' ? 'Guardado' : 'Pago'}</span><b>${A(val, m.moeda)}</b></div>
+  <div class="kv"><span>${PAGO_ROT[m.tipo] || 'Pago'}</span><b>${A(val, m.moeda)}</b></div>
   <div class="kv"><span>Concluída em</span><b>${esc(quando)}</b></div>
   ${(() => { const q = p.s.hist.filter(l => l.quitacao).reduce((a, l) => a + (l.realizado || 0), 0); return q ? `<p class="muted">Inclui ${A(q, m.moeda)} marcado como quitado sem lançamento. Excluir esse registro no histórico devolve a meta para Em andamento.</p>` : ''; })()}
   ${p.excedente > 0 ? `<p class="pill warn">Acima do valor: ${A(p.excedente, m.moeda)} — conferir</p>` : ''}
@@ -1440,18 +1452,18 @@ function cardMeta(m) {
   ${p.excedente > 0 ? `<p class="pill warn">Acima do alvo: ${A(p.excedente, m.moeda)} — conferir</p>` : ''}
   ${p.falta ? `<div class="kv"><span>Falta</span><b>${A(p.falta, m.moeda)}</b></div>` : ''}
   ${m.tipo === 'reserva' && p.s.usos ? `<div class="kv"><span>Usado da reserva</span><b>${A(p.s.usos)}</b></div>` : ''}
-  <div class="kv"><span>Sugestão por semana${m.prazo ? ' até ' + brDate(m.prazo) : ''}</span><b>${sg ? A(sg, m.moeda) : '—'}</b></div>
+  ${sg ? `<div class="kv"><span>Referência semanal${m.prazo ? ' até ' + brDate(m.prazo) : ''} <small>(só planejamento)</small></span><b>${A(sg, m.moeda)}</b></div>` : ''}
   ${dv ? `<p class="warnline">Planilha diz ${A(dv.origem, m.moeda)}; lançamentos somam ${A(dv.lancamentos, m.moeda)} (diferença ${A(dv.diferenca, m.moeda)}).</p>` : ''}
   ${(m.conferir || []).length ? `<details><summary>${m.conferir.length} ponto(s) a conferir</summary><ul>${m.conferir.map(t => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}
-  <div class="row"><button class="pri sm" data-act="aportar" data-id="${esc(m.id)}">${m.tipo === 'divida' ? 'Pagar' : 'Aportar'}</button><button class="sm" data-act="editMeta" data-id="${esc(m.id)}">Ajustar</button><button class="sm" data-act="pausar" data-id="${esc(m.id)}">${m.pausada ? 'Retomar' : 'Pausar'}</button><button class="sm" data-act="histMeta" data-id="${esc(m.id)}">Histórico (${p.s.hist.length})</button>${m.alvo && p.falta > 0 ? `<button class="sm" data-act="quitar" data-id="${esc(m.id)}">Marcar como quitada</button>` : ''}</div></section>`;
+  <div class="row"><button class="pri sm" data-act="aportar" data-id="${esc(m.id)}">${m.tipo === 'divida' ? 'Pagar' : m.tipo === 'reposicao' ? 'Devolver' : 'Aportar'}</button><button class="sm" data-act="editMeta" data-id="${esc(m.id)}">Ajustar</button><button class="sm" data-act="pausar" data-id="${esc(m.id)}">${m.pausada ? 'Retomar' : 'Pausar'}</button><button class="sm" data-act="histMeta" data-id="${esc(m.id)}">Histórico (${p.s.hist.length})</button>${m.alvo && p.falta > 0 ? `<button class="sm" data-act="quitar" data-id="${esc(m.id)}">Marcar como quitada</button>` : ''}</div></section>`;
 }
 function metaForm(m) {
   m = m || { nome: '', tipo: 'reserva', responsaveis: 'Casal', prioridade: 2, alvo: null, moeda: 'AUD', prazo: '', semanal: null, saldoInicial: 0 };
   const c = v => v === null || v === undefined ? '' : esc((v / 100).toFixed(2).replace('.', ','));
   return `<h3>${m.id ? 'Ajustar meta' : 'Nova meta'}</h3><label>Nome<input id="xn" value="${esc(m.nome)}"></label>
-  <div class="row"><label>Tipo<select id="xt">${opt([['reserva', 'Dinheiro guardado'], ['compra', 'Compra / empréstimo interno'], ['divida', 'Dívida sendo quitada']], m.tipo)}</select></label><label>Responsáveis<select id="xr">${opt(PESSOAS, m.responsaveis)}</select></label><label>Prioridade<select id="xp">${opt(['1', '2', '3'], String(m.prioridade))}</select></label></div>
+  <div class="row"><label>Tipo<select id="xt">${opt([['reserva', 'Dinheiro guardado'], ['compra', 'Compra futura (juntar ou pagar)'], ['reposicao', 'Repor dinheiro usado da reserva'], ['divida', 'Dívida sendo quitada']], m.tipo)}</select></label><label>Responsáveis<select id="xr">${opt(PESSOAS, m.responsaveis)}</select></label><label>Prioridade<select id="xp">${opt(['1', '2', '3'], String(m.prioridade))}</select></label></div>
   <div class="row"><label>Valor-alvo<input id="xa" inputmode="decimal" value="${c(m.alvo)}"></label><label>Moeda<select id="xm">${opt(['AUD', 'BRL'], m.moeda)}</select></label><label>Prazo (opcional)<input id="xz" type="date" value="${esc(m.prazo || '')}"></label></div>
-  <div class="row"><label>Valor semanal (sem prazo)<input id="xs" inputmode="decimal" value="${c(m.semanal)}"></label><label>Saldo já existente<input id="xi" inputmode="decimal" value="${c(m.saldoInicial)}"></label></div>
+  <div class="row"><label>Referência semanal (opcional)<input id="xs" inputmode="decimal" value="${c(m.semanal)}"></label><label>Saldo já existente<input id="xi" inputmode="decimal" value="${c(m.saldoInicial)}"></label></div>
   <div class="row"><button class="pri" data-act="salvarMeta" data-id="${esc(m.id || '')}">Salvar e recalcular</button><button data-act="fechar">Fechar</button></div>`;
 }
 function parcelas() {
@@ -1910,7 +1922,7 @@ const act = {
     closeSheet(); save();
   },
   pausar: e => { const m = F.byId(st.meta, e.dataset.id); m.pausada = !m.pausada; m.hist.push({ em: hoje, acao: m.pausada ? 'pausada' : 'retomada' }); F.touch(m); save(); },
-  aportar: e => { const m = F.byId(st.meta, e.dataset.id); sheet(`<h3>${m.tipo === 'divida' ? 'Pagamento' : 'Aporte'}: ${esc(m.nome)}</h3><div class="row"><label>Valor<input id="av" inputmode="decimal" value="${esc(((F.sugestaoSemanal(st, m, hoje) || 0) / 100).toFixed(2).replace('.', ','))}"></label><label>Data${dateIn('ad')}</label></div><div class="row"><label>Quem<select id="aq">${opt(PESSOAS, 'Casal')}</select></label><label>Conta<select id="ac">${opt([''].concat(st.settings.contas), '')}</select></label></div><button class="pri" data-act="confAporte" data-id="${esc(m.id)}">Registrar</button> <button data-act="fechar">Fechar</button>`); },
+  aportar: e => { const m = F.byId(st.meta, e.dataset.id); sheet(`<h3>${m.tipo === 'divida' ? 'Pagamento' : m.tipo === 'reposicao' ? 'Devolução' : 'Aporte'}: ${esc(m.nome)}</h3><div class="row"><label>Valor<input id="av" inputmode="decimal" value="${esc(((F.sugestaoSemanal(st, m, hoje) || 0) / 100).toFixed(2).replace('.', ','))}"></label><label>Data${dateIn('ad')}</label></div><div class="row"><label>Quem<select id="aq">${opt(PESSOAS, 'Casal')}</select></label><label>Conta<select id="ac">${opt([''].concat(st.settings.contas), '')}</select></label></div><button class="pri" data-act="confAporte" data-id="${esc(m.id)}">Registrar</button> <button data-act="fechar">Fechar</button>`); },
   confAporte: e => { const v = money('av'); if (!v) return toast('Informe o valor'); F.aportar(st, e.dataset.id, v, { data: val('ad'), pessoa: val('aq'), conta: val('ac') }); closeSheet(); save(); },
   aporteRapido: e => { const v = money('ap-' + e.dataset.id); if (!v) return; F.aportar(st, e.dataset.id, v, { data: hoje, pessoa: val('apq-' + e.dataset.id) }); save(); toast('Aporte registrado'); },
   histMeta: e => { const m0 = F.byId(st.meta, e.dataset.id); if (m0.tipo === 'reserva') return sheet(histResSheet(m0)); const m = m0; const s = F.saldoMeta(st, m); sheet(`<h3>Histórico: ${esc(m.nome)}</h3>${m.saldoInicial ? `<p>Saldo inicial ${A(m.saldoInicial)}</p>` : ''}${linhasLanc(s.hist.sort((a, b) => a.data < b.data ? 1 : -1))}<button data-act="fechar">Fechar</button>`); },
@@ -2028,7 +2040,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '843fb170ee'; window.FMV_VER_DATA = '15/12/2026 21:12';
+<script>window.FMV_VER = '4de0470f69'; window.FMV_VER_DATA = '16/12/2026 07:06';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
