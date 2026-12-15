@@ -655,7 +655,7 @@ function resumoPeriodo(st, de, ate, hoje) {
 // Resumo da semana (Início): só lançamentos e contas da semana seg–dom.
 // Recebido = dinheiro que entrou na semana (data do recebimento; previstas ficam fora).
 // Gastos = já pago na semana (despesas e parcelas, fora aportes/transferências e "fora do caixa")
-//        + ainda a pagar das contas que vencem na semana (sem orçamentos; contas de outras semanas não entram).
+//        + ainda a pagar das contas que vencem na semana (inclui orçamentos pelo que sobra; contas de outras semanas não entram).
 // Aportes em reservas/metas contam como gasto (decisão da Madu, 15/12/2026).
 function recebimentosReceita(l) {
   if (l.tipo !== 'receita' || l.del || l.naoCaixa) return [];
@@ -685,8 +685,9 @@ function resumoSemana(st, ref, hoje) {
     if (!l.ocId && (l.status === 'pendente' || l.status === 'parcial')) { const f = (planAUD(l) || 0) - pg; if (f > 0) aPagar.push({ l, nome: l.descricao || l.categoria, data: l.data, valor: f }); }
   }
   for (const o of st.oc) {
-    if (o.cancelada || o.venc < de || o.venc > ate || o.venc < inicioPlano(st)) continue; const c = byId(st.comp, o.compId); if (!c || c.orcamento) continue;
-    const f = restanteOc(st, o, hoje); if (f > 0) aPagar.push({ oc: o, comp: c, nome: c.nome, data: o.venc, valor: f, atrasada: o.venc < hoje });
+    if (o.cancelada || o.venc < de || o.venc > ate || o.venc < inicioPlano(st)) continue; const c = byId(st.comp, o.compId); if (!c) continue;
+    // orçamento (ex.: Combustível): a pagar = o que sobra do valor da semana; o gasto real lançado na categoria entra em "já pago" e reduz isso (sem duplicar)
+    const f = restanteOc(st, o, hoje); if (f > 0) aPagar.push({ oc: o, comp: c, nome: c.nome, data: o.venc, valor: f, atrasada: o.venc < hoje, orcamento: !!c.orcamento });
   }
   for (const pl of live(st.plano)) for (const pa of resumoPlano(st, pl, hoje).abertas) if (pa.venc >= de && pa.venc <= ate) aPagar.push({ plano: pl, pa, nome: pl.nome + ' ' + pa.n + '/' + pl.parcelas.length, data: pa.venc, valor: pa.restante });
   const pago = pagos.reduce((a, x) => a + x.valor, 0), falta = aPagar.reduce((a, x) => a + x.valor, 0);
@@ -1203,7 +1204,7 @@ function resumoSemanaHTML() {
 }
 function contasSemHTML() {
   const r = F.resumoSemana(st, ui.resRef || hoje, hoje);
-  const linha = (x, pago) => `<div class="li"><span>${esc(x.nome)} · ${brDate(x.data)}${x.guardado ? ' <span class="pill">guardado</span>' : ''}${x.atrasada ? ' <span class="pill bad">atrasada</span>' : ''}</span><b>${A(x.valor)}</b>${pago ? '' :
+  const linha = (x, pago) => `<div class="li"><span>${esc(x.nome)} · ${brDate(x.data)}${x.guardado ? ' <span class="pill">guardado</span>' : ''}${x.atrasada ? ' <span class="pill bad">atrasada</span>' : ''}${x.orcamento ? ' <span class="pill">resta do orçamento</span>' : ''}</span><b>${A(x.valor)}</b>${pago ? '' :
     x.oc ? `<button class="sm" data-act="oc" data-id="${esc(x.oc.id)}">Pagar</button>` : x.plano ? `<button class="sm" data-act="pagarParcela" data-id="${esc(x.plano.id)}" data-n="${x.pa.n}">Pagar</button>` : `<button class="sm" data-act="marcarPago" data-id="${esc(x.l.id)}">Marcar pago</button>`}</div>`;
   return `<div data-res="1"><h3>Contas da semana</h3><p class="muted">${esc(rotuloSemana(r.de, r.ate))}</p>
   <h4>Ainda a pagar <b>${A(r.falta)}</b></h4>${r.aPagar.length ? r.aPagar.map(x => linha(x, false)).join('') : '<p class="muted">Nada a pagar nesta semana.</p>'}
