@@ -102,6 +102,7 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .gd-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.gd-row:last-child{border-bottom:0}
 .gd-name{display:block!important;width:100%;background:none!important;border:0!important;padding:0!important;box-shadow:none!important;min-height:0!important;text-align:start;color:inherit;font:inherit;cursor:pointer;min-width:0}.gd-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gd-name small{display:block;color:var(--mut);font-weight:400;white-space:normal}.gd-val{white-space:nowrap}
 .card .linkbtn,#sheet .linkbtn{color:var(--acc);padding:6px 0;min-height:36px}
+.mover{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:10px 0}.mover span{flex:1 1 100%;font-weight:700;font-size:14px}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -603,6 +604,23 @@ function ajustarMetas2026(st) {
   for (const id of ['serasa-madu', 'serasa-vini']) for (const l of st.lanc) if (l.metaId === id && !l.del) { l.metaId = null; l.hist = (l.hist || []).concat([{ em: todayISO(), acao: 'desvinculado da meta (nada pago ainda)' }]); touch(l); }
   st.settings.ajusteMetas2026 = todayISO(); touch(st.settings); return true;
 }
+// Correção pedida pela Madu em 15/12/2026: na planilha, a semana 1 de julho, setembro e dezembro começa na segunda-feira
+// anterior ao dia 1º (as semanas seguem em sequência). A importação tinha posto S1 na 1ª segunda dentro do mês, deslocando
+// esses três meses 7 dias para frente. Só muda registros vindos da planilha que ainda têm a data original (idempotente;
+// lançamentos manuais ou já editados não são tocados).
+const DATAS_2026 = { '2026-07': { S1: ['2026-07-06', '2026-06-29'], S2: ['2026-07-13', '2026-07-06'], S3: ['2026-07-20', '2026-07-13'], S4: ['2026-07-27', '2026-07-20'], S5: ['2026-07-31', '2026-07-27'] },
+  '2026-09': { S1: ['2026-09-07', '2026-08-31'], S2: ['2026-09-14', '2026-09-07'], S3: ['2026-09-21', '2026-09-14'], S4: ['2026-09-28', '2026-09-21'], S5: ['2026-09-30', '2026-09-28'] },
+  '2026-12': { S1: ['2026-12-07', '2026-11-30'], S2: ['2026-12-14', '2026-12-07'], S3: ['2026-12-21', '2026-12-14'] } };
+function corrigirDatas2026(st) {
+  let n = 0;
+  for (const l of st.lanc) {
+    if (l.del || l.origem !== 'pdf2026' || !l.dataEstimada || !l.semanaOrigem) continue;
+    const [mes, sem] = l.semanaOrigem.split(' '); const m = DATAS_2026[mes] && DATAS_2026[mes][sem];
+    if (!m || l.data !== m[0]) continue;
+    l.data = m[1]; l.hist = (l.hist || []).concat([{ em: todayISO(), acao: 'data corrigida de ' + m[0] + ' para ' + m[1] + ' (semana da planilha)' }]); touch(l); n++;
+  }
+  return n;
+}
 function sugestaoSemanal(st, m, hoje) {
   if (m.pausada || metaConcluida(st, m)) return 0; const p = progressoMeta(st, m);
   if (p.falta === 0) return 0;
@@ -694,6 +712,7 @@ function recebimentosReceita(l) {
   if (soma < l.realizado) out.push({ data: l.dataRecebida && !hs.length ? l.dataRecebida : l.data, valor: Math.round((l.realizado - soma) * fator) });
   return out;
 }
+function nomeLanc(l) { const d = (l.descricao || '').trim(), c = (l.categoria || '').trim(); return !d ? c : c && !d.toUpperCase().includes(c.toUpperCase()) ? c + ' · ' + d : d; }
 function resumoSemana(st, ref, hoje) {
   const de = weekStart(ref, st.settings.weekStart), ate = addDays(de, 6);
   const rec = { total: 0, Madu: 0, Vini: 0, Casal: 0, itens: [] };
@@ -709,8 +728,8 @@ function resumoSemana(st, ref, hoje) {
       continue;
     }
     if (l.tipo !== 'despesa' && l.tipo !== 'parcela') continue;
-    const pg = realAUD(l) || 0; if (pg) pagos.push({ l, nome: l.descricao || l.categoria, data: l.data, valor: pg });
-    if (!l.ocId && (l.status === 'pendente' || l.status === 'parcial')) { const f = (planAUD(l) || 0) - pg; if (f > 0) aPagar.push({ l, nome: l.descricao || l.categoria, data: l.data, valor: f }); }
+    const pg = realAUD(l) || 0; if (pg) pagos.push({ l, nome: nomeLanc(l), data: l.data, valor: pg });
+    if (!l.ocId && (l.status === 'pendente' || l.status === 'parcial')) { const f = (planAUD(l) || 0) - pg; if (f > 0) aPagar.push({ l, nome: nomeLanc(l), data: l.data, valor: f }); }
   }
   for (const o of st.oc) {
     if (o.cancelada || o.venc < de || o.venc > ate || o.venc < inicioPlano(st)) continue; const c = byId(st.comp, o.compId); if (!c) continue;
@@ -939,7 +958,7 @@ function demo(st, hoje) {
 
 const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
-  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
+  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
   exportarCSV, lerCSV, CSV_COLS, gerarBackup, verificarBackup, sha256, exportarICS, demo, fingerprint, gastoCategoria, hashStr, contagem };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMV = api;
@@ -992,6 +1011,7 @@ function save() {
   if (cloud && syncOn) enqueueChanges();
   render();
   if (!$('#sheet').hidden && $('#sheet .in [data-res]')) $('#sheet .in').innerHTML = contasSemHTML();
+  else if (ui.voltaRes && $('#sheet').hidden) { ui.voltaRes = false; sheet(contasSemHTML()); }
 }
 function entities() {
   const out = [['settings~main', st.settings]];
@@ -1180,7 +1200,7 @@ async function baixar(nome, texto, tipo) {
 const VIEWS = { meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.gerarOcorrencias(st, hoje);
-  if (F.ajustarMetas2026(st)) { save(); return; }
+  if (F.ajustarMetas2026(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
   if (ui.ano && ui.mes) { const fim = F.addDays(F.addMonths(ui.ano + '-' + String(ui.mes).padStart(2, '0') + '-01', 1), -1); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   $('#main').innerHTML = fn();
@@ -1232,9 +1252,9 @@ function resumoSemanaHTML() {
 }
 function contasSemHTML() {
   const r = F.resumoSemana(st, ui.resRef || hoje, hoje);
-  const linha = (x, pago) => `<div class="li"><span>${esc(x.nome)} · ${brDate(x.data)}${x.guardado ? ' <span class="pill">guardado</span>' : ''}${x.atrasada ? ' <span class="pill bad">atrasada</span>' : ''}${x.orcamento ? ' <span class="pill">resta do orçamento</span>' : ''}</span><b>${A(x.valor)}</b>${pago ? '' :
+  const linha = (x, pago) => `<div class="li"><span>${esc(x.nome)} · ${brDate(x.data)}${x.guardado ? ' <span class="pill">guardado</span>' : ''}${x.atrasada ? ' <span class="pill bad">atrasada</span>' : ''}${x.orcamento ? ' <span class="pill">resta do orçamento</span>' : ''}</span><b>${A(x.valor)}</b>${x.l ? `<button class="sm" data-act="editarRes" data-id="${esc(x.l.id)}">Editar</button>` : ''}${pago ? '' :
     x.oc ? `<button class="sm" data-act="oc" data-id="${esc(x.oc.id)}">Pagar</button>` : x.plano ? `<button class="sm" data-act="pagarParcela" data-id="${esc(x.plano.id)}" data-n="${x.pa.n}">Pagar</button>` : `<button class="sm" data-act="marcarPago" data-id="${esc(x.l.id)}">Marcar pago</button>`}</div>`;
-  return `<div data-res="1"><h3>Contas da semana</h3><p class="muted">${esc(rotuloSemana(r.de, r.ate))}</p>
+  return `<div data-res="1"><h3>Contas da semana</h3><p class="muted">${esc(rotuloSemana(r.de, r.ate))}. Toque em Editar para corrigir, excluir ou mover um lançamento para outra semana.</p>
   <h4>Ainda a pagar <b>${A(r.falta)}</b></h4>${r.aPagar.length ? r.aPagar.map(x => linha(x, false)).join('') : '<p class="muted">Nada a pagar nesta semana.</p>'}
   <h4>Já pago <b>${A(r.pago)}</b></h4>${r.pagos.length ? r.pagos.map(x => linha(x, true)).join('') : '<p class="muted">Nenhum pagamento nesta semana.</p>'}
   <div class="kv tot"><span>Gastos da semana</span><b>${A(r.gastos)}</b></div><button data-act="fechar">Fechar</button></div>`;
@@ -1537,6 +1557,7 @@ function editSheet(id) {
      : m2 && m2.dataRef && l.data < m2.dataRef ? `<p class="muted">Este aporte é anterior à data de referência, mas foi marcado para somar no saldo.</p><label class="ck"><input type="checkbox" id="esom" checked> Somar no saldo mesmo assim (mantém a data real)</label>` : ''; })()}
   ${(() => { if (l.ocId) { const oc = st.oc.find(o => o.id === l.ocId); const c = oc && F.byId(st.comp, oc.compId); return c ? `<p class="muted">Faz parte da conta recorrente <b>${esc(c.nome)}</b> (${esc(c.frequencia)}), vencimento de ${brDate(oc.venc)}.</p>` : ''; }
     return (l.tipo === 'despesa' || l.tipo === 'parcela') ? `<button data-act="repetir" data-id="${esc(l.id)}">Repetir toda semana</button>` : ''; })()}
+  <div class="mover"><span>Mover para outra semana</span><button class="sm" data-act="moverSem" data-id="${esc(l.id)}" data-v="-7">← Semana anterior</button><button class="sm" data-act="moverSem" data-id="${esc(l.id)}" data-v="7">Próxima semana →</button></div>
   <label class="ck"><input type="checkbox" id="eok"> Marcar como conferido (limpa os avisos)</label>
   <div class="row"><button class="pri" data-act="salvarEdit" data-id="${esc(l.id)}">Salvar</button><button class="danger" data-act="excluir" data-id="${esc(l.id)}">Excluir</button><button data-act="fechar">Fechar</button></div>
   ${cloud && syncOn ? `<p class="muted">Sincronização: ${pendente('lanc', l) ? '<b>pendente</b> (ainda não chegou na nuvem do casal)' : 'enviado para a nuvem do casal'}</p>` : ''}
@@ -1934,6 +1955,8 @@ const act = {
   resSem: e => { const v = +e.dataset.v; if (!v) { ui.resRef = null; return render(); } const ws = F.weekStart(ui.resRef || hoje, st.settings.weekStart); const nv = F.addDays(ws, 7 * v);
     if (F.addDays(nv, 6) < F.inicioPlano(st)) return toast('O planejamento começa em ' + anoMin()); ui.resRef = nv; render(); },
   contasSem: () => sheet(contasSemHTML()),
+  editarRes: e => { ui.voltaRes = true; sheet(editSheet(e.dataset.id)); },
+  moverSem: e => { const l = F.byId(st.lanc, e.dataset.id); const v = +e.dataset.v; const de = l.data; l.data = F.addDays(l.data, v); l.dataEstimada = false; l.hist.push({ em: hoje, acao: 'movido de ' + de + ' para ' + l.data }); F.touch(l); closeSheet(); save(); toast('Movido para ' + F.fmtBR(l.data)); },
   lancReceita: () => { ui.lancTab = 'receitas'; location.hash = '#lancar'; },
   quitar: e => { const m = F.byId(st.meta, e.dataset.id); const p = F.progressoMeta(st, m);
     sheet(`<h3>Marcar como quitada: ${esc(m.nome)}</h3><p>Pagamentos lançados: <b>${A(m.tipo === 'reserva' ? p.s.saldo : p.s.confirmado, m.moeda)}</b> de ${A(m.alvo, m.moeda)}. Falta ${A(p.falta, m.moeda)}.</p><p class="muted">O app registra essa diferença como “quitada sem lançamento”, fora do caixa: não mexe no saldo das contas, nos gastos nem no guardado. Ela aparece no histórico da meta e pode ser excluída depois.</p><label>Data da quitação<input id="qd" type="date" value="${esc(F.ultimoPagamentoMeta(st, m) || hoje)}"></label><div class="row"><button class="pri" data-act="quitarOk" data-id="${esc(m.id)}">Marcar como quitada</button><button data-act="fechar">Cancelar</button></div>`); },
@@ -1968,7 +1991,7 @@ const act = {
   conferirColado: async () => { const t = val('restTxt').trim(); if (!t) return toast('Cole o texto do backup'); ui.restore = await F.verificarBackup(t); render(); },
   compartilhar: async () => { try { await navigator.share({ files: [ui.share], title: ui.share.name }); } catch (e) { if (e && e.name !== 'AbortError') toast('Não deu para compartilhar; use Baixar ou Copiar'); } },
   copiar: async () => { try { await navigator.clipboard.writeText(val('cp')); toast('Copiado'); } catch (e) { $('#cp').select(); toast('Selecione e copie manualmente'); } },
-  fechar: closeSheet
+  fechar: () => { ui.voltaRes = false; closeSheet(); }
 };
 function lerLote() {
   document.querySelectorAll('[data-l]').forEach(el => { const r = ui.loteLinhas[+el.dataset.l]; if (r) r[el.dataset.f] = el.value; });
@@ -2005,7 +2028,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'cdfe1baff9'; window.FMV_VER_DATA = '15/12/2026 21:00';
+<script>window.FMV_VER = '843fb170ee'; window.FMV_VER_DATA = '15/12/2026 21:12';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
