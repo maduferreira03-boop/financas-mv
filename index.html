@@ -1074,9 +1074,8 @@ const AJUDA = [
   { t: 'Atualizar o app / ver a versão', k: 'versao atualizar nova versao update', p: 'A versão aparece no fim de Mais. Quando houver nova versão, aparece um aviso para tocar e atualizar.', ir: { h: '#mais' }, b: 'Abrir Mais' },
   { t: 'Ver nossas reservas em reais, dólar australiano e americano', k: 'reserva real reais dolar americano usd brl aud cambio cotacao vale quanto converter', p: 'Mais › Investimentos: o card do topo mostra cada reserva em A$, R$ e US$ pela cotação do dia (no app do link).', ir: { h: '#invest' }, b: 'Abrir Investimentos' },
   { t: 'Cadastrar ou atualizar um investimento', k: 'investimento investir aplicacao etf tesouro cdb poupanca acao rendeu valorizou', p: 'Mais › Investimentos › Nossos › + Novo. Em cada investimento: Atualizar valor, Aportar, Resgatar ou Editar.', ir: { h: '#invest', itab: 'nossos' }, b: 'Abrir Nossos investimentos' },
-  { t: 'Ver câmbio e juros (Selic, CDI)', k: 'cambio dolar real selic cdi juros mercado bolsa subiu caiu', p: 'Mais › Investimentos › Mercado. Câmbio e juros do Brasil atualizam sozinhos no app do link; bolsas ainda não.', ir: { h: '#invest', itab: 'mercado' }, b: 'Abrir Mercado' },
+  { t: 'Ver câmbio e juros (Selic, CDI)', k: 'cambio dolar real selic cdi juros mercado subiu caiu', p: 'Mais › Investimentos › Mercado. Câmbio e juros do Brasil atualizam sozinhos no app do link.', ir: { h: '#invest', itab: 'mercado' }, b: 'Abrir Mercado' },
   { t: 'Por onde começar a investir', k: 'comecar investir iniciante onde aplicar opcoes risco resgate', p: 'Mais › Investimentos › Começar: opções na Austrália, no Brasil e no exterior, com objetivo, risco e resgate. Conteúdo educativo, não é recomendação.', ir: { h: '#invest', itab: 'comecar' }, b: 'Abrir Começar' },
-  { t: 'Notícias do mercado (Radar)', k: 'noticia noticias radar economia', off: true, p: 'Ainda não ligado: notícias automáticas precisam de um intermediário (Cloudflare). Por enquanto o Radar traz links para as fontes oficiais.', ir: { h: '#invest', itab: 'radar' }, b: 'Abrir Radar' },
   { t: 'Notificação no celular quando uma conta vence', k: 'notificacao aviso alerta push lembrete', off: true, p: 'Ainda não disponível no app. Por enquanto, exporte os vencimentos para o calendário do celular (Contas › Vencimentos › Exportar calendário).', ir: { h: '#contas', ctab: 'venc' }, b: 'Abrir Vencimentos' },
   { t: 'Anexar foto de recibo ou comprovante', k: 'recibo comprovante anexo anexar nota fiscal foto do recibo pdf arquivo cupom', p: 'Lançar › Gastos › 📎 Anexar recibo (foto ou PDF) antes de salvar. Num gasto já lançado: abra o lançamento (Editar) › Anexar foto ou arquivo. Foto é comprimida; PDF até 650 KB.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar gasto com recibo' },
   { t: 'Ver recibos e comprovantes', k: 'recibo comprovante ver lista nota fiscal anexos avulso retroativo antigo adicionar renomear nome filtrar data anexado', p: 'Mais › Recibos e comprovantes: busque pelo nome do recibo ou escolha o mês em que foi anexado. Use + Adicionar recibo para ligar a um lançamento antigo, lançar um gasto novo ou guardar avulso. Renomear fica ao lado de cada recibo.', ir: { h: '#recibos' }, b: 'Abrir Recibos' },
@@ -2149,20 +2148,17 @@ function reservasMoedasHTML(tx) {
   ${linhas.length > 1 ? `<details class="card res-det"><summary>Ver cada reserva (${linhas.length})</summary>${linhas.join('')}</details>` : ''}`;
 }
 function invest() {
-  const tx = taxasAgora(); const t = ui.itab || 'nossos';
+  const tx = taxasAgora(); const t = ['mercado', 'comecar'].includes(ui.itab) ? ui.itab : 'nossos';
   if (!merc.em || Date.now() - Date.parse(merc.em) > 30 * 60 * 1000) setTimeout(buscarMercado, 0);
-  const tabs = `<div class="tabs it-tabs">${[['radar', 'Radar'], ['mercado', 'Mercado'], ['comecar', 'Começar'], ['nossos', 'Nossos']].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-act="itab" data-v="${k}">${n}</button>`).join('')}</div>`;
+  const tabs = `<div class="tabs it-tabs">${[['nossos', 'Nossos'], ['mercado', 'Mercado'], ['comecar', 'Começar']].map(([k, n]) => `<button class="${t === k ? 'on' : ''}" data-act="itab" data-v="${k}">${n}</button>`).join('')}</div>`;
   let corpo = '';
-  if (t === 'radar') corpo = `<p><b>Notícias automáticas ainda não estão ligadas.</b></p><p class="muted">Para o app trazer as notícias da Austrália, do Brasil e do mundo sozinho é preciso um intermediário (Cloudflare, grátis). Para vir explicado em linguagem simples, também uma chave de IA (paga, centavos por dia). Enquanto isso, as fontes oficiais:</p>
-    ${[['🇦🇺', 'Banco central da Austrália (RBA): decisões de juros', 'https://www.rba.gov.au/media-releases/'], ['🇦🇺', 'ABC News: economia', 'https://www.abc.net.au/news/business'], ['🇧🇷', 'Banco Central do Brasil: Copom e Selic', 'https://www.bcb.gov.br/controleinflacao/historicotaxasjuros'], ['🌎', 'Reuters: mercados', 'https://www.reuters.com/markets/']].map(([f, n, u]) => `<a class="menu" href="${u}" target="_blank" rel="noopener"><b>${f} ${esc(n)}</b><span>Abre o site ›</span></a>`).join('')}`;
-  else if (t === 'mercado') { const c = merc.cambio || {}; const j = merc.juros || {};
+  if (t === 'mercado') { const c = merc.cambio || {}; const j = merc.juros || {};
     const lin = (n, sub, v, vr) => `<div class="mk"><span>${n}<small>${sub}</small></span><span class="v">${v}</span><span class="${vr === null || vr === undefined ? 'muted' : vr >= 0 ? 'up' : 'dn'}">${vr === null || vr === undefined ? '' : (vr >= 0 ? '▲ ' : '▼ ') + Math.abs(vr * 100).toFixed(1).replace('.', ',') + '%'}</span></div>`;
     corpo = `<div class="row"><p class="muted" id="mercmsg" style="margin:0;flex:1">${esc(mercMsg || (merc.em ? 'Atualizado às ' + new Date(merc.em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : ''))}</p><button class="sm" data-act="mercAtualizar">Atualizar</button></div>
     <h3>Câmbio</h3>${c.BRL ? lin('A$ → R$', '1 dólar australiano em reais', 'R$ ' + taxa2(c.BRL.valor), c.BRL.var) : ''}${c.USD ? lin('A$ → US$', 'em dólar americano', 'US$ ' + c.USD.valor.toFixed(4).replace('.', ','), c.USD.var) : ''}
     ${c.BRL ? `<p class="muted fonte">Variação de ${brDate(c.BRL.dataAntes)} a ${brDate(c.BRL.data)} · Fonte: Banco Central Europeu, via Frankfurter · automático</p>` : '<p class="muted">Sem dados de câmbio ainda.</p>'}
     <h3>Juros do Brasil</h3>${j.selic ? lin('Selic (meta)', 'decidida pelo Copom', j.selic.valor.toFixed(2).replace('.', ',') + '%', null) : ''}${j.cdi ? lin('CDI (ao ano)', 'referência de CDB e LCI/LCA', j.cdi.valor.toFixed(2).replace('.', ',') + '%', null) : ''}
     ${j.selic || j.cdi ? `<p class="muted fonte">Fonte: Banco Central do Brasil (SGS) · ${j.selic ? 'Selic de ' + brDate(j.selic.data) : ''}${j.cdi ? ' · CDI de ' + brDate(j.cdi.data) : ''} · automático</p>` : '<p class="muted">Sem dados de juros ainda.</p>'}
-    <h3>Bolsas e juros da Austrália</h3><p class="muted">ASX 200, Ibovespa, S&amp;P 500 e o cash rate da Austrália ainda não estão ligados: precisam de uma chave de dados guardada no intermediário (Cloudflare). Nada aqui é inventado: quando não houver fonte, fica em branco.</p>
     <p class="muted">Subiu/caiu é o movimento passado; não indica o que vai acontecer.</p>`; }
   else if (t === 'comecar') { const p = ui.ipais || 'AU';
     const op = (nome, risco, rc, obj, resg, obs) => `<div class="op"><b>${nome}</b> <span class="pill ${rc}">risco ${risco}</span><dl><dt>Pra quê</dt><dd>${obj}</dd><dt>Resgate</dt><dd>${resg}</dd><dt>Atenção</dt><dd>${obs}</dd></dl></div>`;
@@ -2184,7 +2180,7 @@ function invest() {
       return `<div class="inv"><div class="t"><span><b>${esc(x.nome)}</b><small>${PAIS[x.pais] || ''} ${esc(x.onde || '')} · ${esc(x.quem === 'Vini' ? nomePerfil('Vini') : x.quem)}${x.desde ? ' · desde ' + brDate(x.desde) : ''}</small></span><span style="text-align:right"><b>${A(x.atual, x.moeda)}</b><small class="${d >= 0 ? 'pos' : 'neg2'}">${d >= 0 ? '+' : '−'}${A(Math.abs(d), x.moeda)} · ${pct(pr)}</small></span></div>
       <small>Colocamos ${A(x.aplicado, x.moeda)} · valor de ${brDate(x.dataValor)} (manual)${aud !== null ? ' · ≈ ' + A(aud) : ''}</small>
       <div class="row inv-acts"><button class="sm" data-act="invValor" data-id="${esc(x.id)}">Atualizar valor</button><button class="sm" data-act="invAporte" data-id="${esc(x.id)}">Aportar</button><button class="sm" data-act="invResgate" data-id="${esc(x.id)}">Resgatar</button><button class="sm" data-act="invEditar" data-id="${esc(x.id)}">Editar</button></div></div>`; }).join('') || '<p class="muted">Nenhum investimento cadastrado. Toque em + Novo para registrar onde vocês investiram, quanto colocaram e quanto vale hoje.</p>'}
-    <p class="muted">O valor atual é o que vocês digitam (veja no app do banco ou corretora). Cotação automática de ETF e ações precisa do intermediário.</p>`; }
+    <p class="muted">O valor atual é o que vocês digitam (veja no app do banco ou corretora).</p>`; }
   return `${reservasMoedasHTML(tx)}<section class="card"><h2>Investimentos</h2>${tabs}${corpo}</section>`;
 }
 function invForm(x) {
@@ -2540,7 +2536,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'a11d6fc039'; window.FMV_VER_DATA = '16/12/2026 09:33';
+<script>window.FMV_VER = '2a44668375'; window.FMV_VER_DATA = '16/12/2026 09:47';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
