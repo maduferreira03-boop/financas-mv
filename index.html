@@ -1519,7 +1519,8 @@ function mais() {
   const links = [['#fechar', 'Fechamento semanal', 'Cinco passos para conferir a semana'], ['#semana', 'Visão da semana', 'Tudo de segunda a domingo'], ['#relatorios', 'Relatórios', 'Planejado × realizado, por pessoa e categoria'],
     ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
     ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
-  return `<section class="card">${links.map(([h, t, s]) => `<a class="menu" href="${h}"><b>${t}</b><span>${s}</span></a>`).join('')}</section>`;
+  return `<section class="card">${links.map(([h, t, s]) => `<a class="menu" href="${h}"><b>${t}</b><span>${s}</span></a>`).join('')}</section>
+  <p class="muted" id="versaoApp" style="text-align:center">${window.FMV_VER ? `Versão ${esc(window.FMV_VER_DATA || '')} · ${esc(window.FMV_VER)}` : 'Versão do Claude'}</p>`;
 }
 function importar() {
   const p = ui.prev;
@@ -1926,6 +1927,22 @@ setTimeout(iniciarNuvem, 0);
 }
 
 </script>
-<script>if ('serviceWorker' in navigator && location.protocol !== 'file:') addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
+<script>window.FMV_VER = 'ddf8a05b47'; window.FMV_VER_DATA = '15/12/2026 20:47';
+(function () {
+  if (location.protocol === 'file:') return;
+  var aviso = document.getElementById('novaVersao'); var recarregando = false;
+  function mostrar() { aviso.hidden = false; }
+  aviso.addEventListener('click', function () { if (recarregando) return; recarregando = true; aviso.textContent = 'Atualizando…';
+    Promise.resolve(navigator.serviceWorker && navigator.serviceWorker.getRegistration()).then(function (r) { return r && r.update(); }).catch(function () {}).then(function () { location.reload(); }); });
+  // confere se há versão nova publicada (sem cache), ao abrir e toda vez que o app volta para a tela
+  function conferir() { fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { if (j && j.v && j.v !== window.FMV_VER) mostrar(); }).catch(function () {}); }
+  if ('serviceWorker' in navigator) addEventListener('load', function () {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+      document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') { reg.update().catch(function () {}); conferir(); } });
+    }).catch(function () {});
+  });
+  addEventListener('load', conferir);
+})();</script>
 </body>
 </html>
