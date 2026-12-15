@@ -309,8 +309,15 @@ function addComp(st, c) {
     orcamento: false, lembretes: null, ativo: true, canceladoEm: null, freqConfirmada: true, hist: [] }, c);
   touch(x); st.comp.push(x); return x;
 }
+// Repetição personalizada: 'cada-N-d' (dias), 'cada-N-s' (semanas), 'cada-N-m' (meses)
+function freqPassos(fr) { const m = /^cada-(\d+)-([dsm])$/.exec(fr || ''); if (!m) return FREQ[fr]; const n = Math.max(1, +m[1]); return m[2] === 'd' ? n : m[2] === 's' ? 7 * n : 'm' + n; }
+function rotuloFreq(fr) {
+  const m = /^cada-(\d+)-([dsm])$/.exec(fr || '');
+  if (m) { const n = +m[1], u = { d: ['dia', 'dias'], s: ['semana', 'semanas'], m: ['mês', 'meses'] }[m[2]]; return n === 1 ? 'todo ' + (m[2] === 's' ? 'semana' : u[0]) : 'a cada ' + n + ' ' + u[1]; }
+  return { semanal: 'toda semana', quinzenal: 'a cada 14 dias', mensal: 'todo mês', bimestral: 'a cada 2 meses', trimestral: 'a cada 3 meses', anual: 'todo ano', pontual: 'não repete' }[fr] || fr;
+}
 function datasVenc(c, ate) {
-  const out = []; let d = c.inicio; const f = FREQ[c.frequencia];
+  const out = []; let d = c.inicio; let f = freqPassos(c.frequencia); if (typeof f === 'string' && /^m\d+$/.test(f)) f = f === 'm1' ? 'm' : f;
   const fim = c.canceladoEm && c.canceladoEm < ate ? addDays(c.canceladoEm, -1) : ate;
   let n = 0;
   while (d <= fim && n < 600) {
@@ -321,6 +328,8 @@ function datasVenc(c, ate) {
     else if (f === 'm2') d = addMonths(c.inicio, 2 * n);
     else if (f === 'm3') d = addMonths(c.inicio, 3 * n);
     else if (f === 'y') d = addMonths(c.inicio, 12 * n);
+    else if (/^m\d+$/.test(f)) d = addMonths(c.inicio, +f.slice(1) * n);
+    else break;
   }
   return out;
 }
@@ -980,7 +989,7 @@ function demo(st, hoje) {
 }
 
 const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
-  addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
+  addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, rotuloFreq, freqPassos, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
   cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, ligarIphoneReserva, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
   exportarCSV, lerCSV, CSV_COLS, gerarBackup, verificarBackup, sha256, exportarICS, demo, fingerprint, gastoCategoria, hashStr, contagem };
@@ -1225,6 +1234,7 @@ async function baixar(nome, texto, tipo) {
 const VIEWS = { meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.gerarOcorrencias(st, hoje);
+  if (ui.resRef) { const fim = F.addDays(F.weekStart(ui.resRef, st.settings.weekStart), 6); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   if (F.ajustarMetas2026(st) | F.ajustarIphone(st) | F.ligarIphoneReserva(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
   if (ui.ano && ui.mes) { const fim = F.addDays(F.addMonths(ui.ano + '-' + String(ui.mes).padStart(2, '0') + '-01', 1), -1); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
@@ -1357,6 +1367,9 @@ function lancar() {
   }
   return `<section class="card"><div class="tabs">${tabs.map(([k, t]) => `<button class="${ui.lancTab === k ? 'on' : ''}" data-act="ltab" data-v="${k}">${t}</button>`).join('')}</div>${body}</section>`;
 }
+function freqDoForm() { const v = val('grep'); if (v !== 'custom') return v; const n = Math.max(1, parseInt(val('grn'), 10) || 1); return 'cada-' + n + '-' + (val('gru') || 's'); }
+function previaRep() { const e = document.getElementById('grepv'); if (!e) return; const fr = freqDoForm(); const c = document.getElementById('grepc'); if (c) c.hidden = val('grep') !== 'custom';
+  e.innerHTML = fr ? 'Repete ' + esc(F.rotuloFreq(fr)) + '. Próximos vencimentos: ' + F.proximasDatas(val('gd') || hoje, fr, 5).map(d => brDate(d)).join(', ') + '. Cada um entra como A pagar na semana dele até você marcar como pago.' : ''; }
 function formGasto(l) {
   return `<div class="row"><label>Valor<input id="gv" inputmode="decimal" value="${l.valor ? esc((l.valor / 100).toFixed(2).replace('.', ',')) : ''}"></label><label>Moeda<select id="gm" data-act="moedaChg">${opt(['AUD', 'BRL'], l.moeda || 'AUD')}</select></label></div>
   <div id="brl" ${l.moeda === 'BRL' ? '' : 'hidden'} class="sub"><p class="muted">Compromisso no Brasil: informe o que saiu em AUD quando souber. Sem isso fica fora dos totais em AUD.</p>
@@ -1364,6 +1377,9 @@ function formGasto(l) {
   <div class="row"><label>Categoria<select id="gc">${opt(st.settings.catDespesa, l.categoria || 'MERCADO')}</select></label></div>
   <div class="row"><label>Data${dateIn('gd', l.data)}</label><label>Conta<select id="gconta">${opt([''].concat(st.settings.contas), l.conta || '')}</select></label></div>
   <label>Descrição (opcional)<input id="gdesc" value="${esc(l.descricao || '')}"></label>
+  ${l.id ? '' : `<label>Repetir<select id="grep">${opt([['', 'Não repetir'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 14 dias'], ['mensal', 'Todo mês no mesmo dia'], ['trimestral', 'A cada 3 meses'], ['custom', 'Personalizado…']], '')}</select></label>
+  <div id="grepc" class="row" hidden><label>A cada<input id="grn" inputmode="numeric" value="2"></label><label>Unidade<select id="gru">${opt([['d', 'dias'], ['s', 'semanas'], ['m', 'meses']], 's')}</select></label></div>
+  <p class="muted" id="grepv"></p>`}
   <div class="row"><label>Situação<select id="gs">${opt([['pago', 'Pago'], ['pendente', 'Pendente']], l.status || 'pago')}</select></label><label>Pago com reserva<select id="gres">${metaOpts(l.fonteMetaId || '', ['reserva', 'compra'])}</select></label></div>
   <button class="pri" data-act="salvarGasto">Salvar gasto</button>`;
 }
@@ -1374,7 +1390,7 @@ function recorrentes() {
   const prox = c => st.oc.filter(x => x.compId === c.id && !x.cancelada && x.venc >= hoje).sort((a, b) => a.venc < b.venc ? -1 : 1)[0];
   const linha = c => { const o = prox(c); const estado = !c.ativo ? '<span class="pill">encerrada</span>' : c.pausada ? '<span class="pill warn">pausada</span>' : '<span class="pill ok">ativa</span>';
     const ocs = ui.recAberta === c.id ? st.oc.filter(x => x.compId === c.id && x.venc >= F.inicioPlano(st)).sort((a, b) => a.venc < b.venc ? 1 : -1).slice(0, 26) : [];
-    return `<div class="li" style="flex-wrap:wrap"><span><b>${esc(c.nome)}</b> ${estado}<small>${esc(c.categoria)} · ${esc(c.frequencia)} · ${c.valor === null ? 'valor a definir' : A(c.valor, c.moeda)}${o ? ' · próximo ' + brDate(o.venc) : ''}</small></span>
+    return `<div class="li" style="flex-wrap:wrap"><span><b>${esc(c.nome)}</b> ${estado}<small>${esc(c.categoria)} · ${esc(F.rotuloFreq(c.frequencia))} · ${c.valor === null ? 'valor a definir' : A(c.valor, c.moeda)}${o ? ' · próximo ' + brDate(o.venc) : ''}</small></span>
      <div class="row"><button class="sm" data-act="comp" data-id="${esc(c.id)}">Editar</button>${c.ativo ? (c.pausada ? `<button class="sm" data-act="retomarRec" data-id="${esc(c.id)}">Retomar</button>` : `<button class="sm" data-act="pausarRec" data-id="${esc(c.id)}">Pausar</button>`) : ''}<button class="sm" data-act="semanasRec" data-id="${esc(c.id)}">${ui.recAberta === c.id ? 'Ocultar semanas' : 'Ver semanas'}</button></div>
      ${ocs.length ? `<div style="width:100%">${ocs.map(x => { const s2 = x.cancelada ? (x.porPausa ? 'pausada' : 'cancelada') : F.statusOc(st, x, hoje); return `<div class="li" data-act="oc" data-id="${esc(x.id)}"><span>${esc(dia(x.venc))}/${x.venc.slice(0, 4)} ${x.cancelada ? `<span class="pill">${esc(s2)}</span>` : pill(s2)}</span><b>${x.valor === null ? 'a definir' : A(x.valor, c.moeda)}</b></div>`; }).join('')}</div>` : ''}</div>`; };
   return `${contasTabs()}<section class="card"><h2>Contas recorrentes</h2><p class="muted">Cada repetição gera um vencimento por período, com status de pagamento próprio. Para criar uma a partir de algo que você já lançou: abra o lançamento e toque em <b>Repetir toda semana</b>. Pausar não apaga nada: os vencimentos já pagos ficam, e os futuros em aberto deixam de aparecer até você retomar.</p>
@@ -1403,7 +1419,7 @@ function compForm(c) {
   return `<h3>${c.id ? 'Editar conta' : 'Nova conta'}</h3>${c.obs ? `<p class="muted">${esc(c.obs)}</p>` : ''}
   <label>Nome<input id="cn" value="${esc(c.nome)}"></label>
   <label>Categoria<select id="cc">${opt(st.settings.catDespesa, c.categoria)}</select></label>
-  <div class="row"><label>Tipo<select id="ct">${opt([['recorrente', 'Recorrente (valor fixo)'], ['variavel', 'Variável'], ['pontual', 'Pontual']], c.tipoValor)}</select></label><label>Frequência<select id="cf">${opt(['semanal', 'quinzenal', 'mensal', 'bimestral', 'trimestral', 'anual', 'pontual'], c.frequencia)}</select></label></div>
+  <div class="row"><label>Tipo<select id="ct">${opt([['recorrente', 'Recorrente (valor fixo)'], ['variavel', 'Variável'], ['pontual', 'Pontual']], c.tipoValor)}</select></label><label>Frequência<select id="cf">${opt(['semanal', 'quinzenal', 'mensal', 'bimestral', 'trimestral', 'anual', 'pontual'].map(f => [f, F.rotuloFreq(f)]).concat(/^cada-/.test(c.frequencia || '') ? [[c.frequencia, F.rotuloFreq(c.frequencia)]] : []), c.frequencia)}</select></label></div>
   <div class="row"><label>Vence em (1º vencimento; o dia se repete)${dateIn('ci', c.inicio)}</label><label>Valor (vazio = a definir)<input id="cv" inputmode="decimal" value="${c.valor === null ? '' : esc((c.valor / 100).toFixed(2).replace('.', ','))}"></label><label>Moeda<select id="cm">${opt(['AUD', 'BRL'], c.moeda)}</select></label></div>
   <div class="row"><label class="ck"><input type="checkbox" id="ce" ${c.estimado ? 'checked' : ''}> Valor estimado</label><label class="ck"><input type="checkbox" id="cd" ${c.debitoAuto ? 'checked' : ''}> Débito automático (confirmar)</label><label class="ck"><input type="checkbox" id="co" ${c.orcamento ? 'checked' : ''}> Orçamento semanal</label></div>
   <div class="row"><label>Forma de pagamento<select id="cp">${opt([''].concat(st.settings.contas, ['Cartão', 'BPAY', 'Transferência']), c.forma)}</select></label><label>Lembrar (dias antes, ex. 3,0)<input id="cl" value="${esc((c.lembretes || st.settings.lembretesPadrao).join(','))}"></label></div>
@@ -1909,6 +1925,8 @@ const act = {
     const l = F.addLanc(st, { tipo: 'despesa', data: val('gd') || hoje, categoria: val('gc'), pessoa: 'Casal', conta: val('gconta'), descricao: val('gdesc'), moeda, valor: v, status: val('gs'),
       realizado: val('gs') === 'pago' ? v : 0, fonteMetaId: val('gres') || null, aud: moeda !== 'AUD' ? money('gaud') : null, cambio: moeda !== 'AUD' && val('gcam') ? parseFloat(val('gcam').replace(',', '.')) : null, taxa: money('gtx') || 0 });
     if (moeda !== 'AUD' && l.aud === null) { if (l.cambio) l.aud = Math.round(v / l.cambio) + (l.taxa || 0); else l.flags.push('Em ' + moeda + ' sem cotação: fora dos totais em AUD'); }
+    const fr = document.getElementById('grep') ? freqDoForm() : '';
+    if (fr) { const r = F.repetirLanc(st, l.id, { nome: l.descricao || l.categoria, valor: v, inicio: l.data, frequencia: fr, hoje }); save(); return toast('Conta salva: repete ' + F.rotuloFreq(fr)); }
     save(); toast('Gasto salvo');
   },
   salvarMov: () => {
@@ -1999,6 +2017,7 @@ const act = {
   resSem: e => { const v = +e.dataset.v; if (!v) { ui.resRef = null; return render(); } const ws = F.weekStart(ui.resRef || hoje, st.settings.weekStart); const nv = F.addDays(ws, 7 * v);
     if (F.addDays(nv, 6) < F.inicioPlano(st)) return toast('O planejamento começa em ' + anoMin()); ui.resRef = nv; render(); },
   contasSem: () => sheet(contasSemHTML()),
+  repChg: () => previaRep(),
   recebSem: () => sheet(recebSemHTML()),
   editarRec: e => { ui.voltaRes = 'rec'; sheet(editSheet(e.dataset.id)); },
   editarRes: e => { ui.voltaRes = true; sheet(editSheet(e.dataset.id)); },
@@ -2052,6 +2071,7 @@ document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.l !== undefined && t.dataset.f === 'status') { lerLote(); render(); }
   if (t.id === 'gm') { $('#brl').hidden = t.value === 'AUD'; }
+  if (['grep', 'grn', 'gru', 'gd'].includes(t.id)) previaRep();
   if (ui.rep && ['rv', 'ri', 'rf', 'rn'].includes(t.id)) { lerRep(); if (t.id !== 'rv' && t.id !== 'rn') ui.rep.marcados = null; sheet(repForm()); }
   if (ui.rep && t.classList && t.classList.contains('rck')) lerRep();
   if (t.id === 'rp') { ui.rel.pessoa = t.value; render(); }
@@ -2074,7 +2094,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '015802f288'; window.FMV_VER_DATA = '16/12/2026 07:34';
+<script>window.FMV_VER = '947bea4721'; window.FMV_VER_DATA = '16/12/2026 07:38';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
