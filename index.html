@@ -1478,6 +1478,7 @@ function metaForm(m) {
   return `<h3>${m.id ? 'Ajustar meta' : 'Nova meta'}</h3><label>Nome<input id="xn" value="${esc(m.nome)}"></label>
   <div class="row"><label>Tipo<select id="xt">${opt([['reserva', 'Dinheiro guardado'], ['compra', 'Compra futura (juntar ou pagar)'], ['reposicao', 'Repor dinheiro usado da reserva'], ['divida', 'Dívida sendo quitada']], m.tipo)}</select></label><label>Responsáveis<select id="xr">${opt(PESSOAS, m.responsaveis)}</select></label><label>Prioridade<select id="xp">${opt(['1', '2', '3'], String(m.prioridade))}</select></label></div>
   <div class="row"><label>Valor-alvo<input id="xa" inputmode="decimal" value="${c(m.alvo)}"></label><label>Moeda<select id="xm">${opt(['AUD', 'BRL'], m.moeda)}</select></label><label>Prazo (opcional)<input id="xz" type="date" value="${esc(m.prazo || '')}"></label></div>
+  ${m.id ? '' : `<label class="ck"><input type="checkbox" id="xtira" checked> Repor dinheiro usado: tirar o valor-alvo da reserva agora (a compra está sendo paga com ela)</label>`}
   <label>Devolver para (só em “Repor dinheiro usado”)<select id="xrp">${opt([['', '— nenhuma —']].concat(F.live(st.meta).filter(x => x.tipo === 'reserva').map(x => [x.id, x.nome])), m.tipo === 'reposicao' ? (m.repoe ?? 'reserva-geral') : '')}</select></label>
   <div class="row"><label>Referência semanal (opcional)<input id="xs" inputmode="decimal" value="${c(m.semanal)}"></label><label>Saldo já existente<input id="xi" inputmode="decimal" value="${c(m.saldoInicial)}"></label></div>
   <div class="row"><button class="pri" data-act="salvarMeta" data-id="${esc(m.id || '')}">Salvar e recalcular</button><button data-act="fechar">Fechar</button></div>`;
@@ -1936,7 +1937,8 @@ const act = {
     if (!d.nome) return toast('Dê um nome');
     { const rp = d.tipo === 'reposicao' ? val('xrp') : ''; const m0 = e.dataset.id ? F.byId(st.meta, e.dataset.id) : null;
       d.repoe = rp || null; d.repoeDesde = rp ? (m0 && m0.repoe === rp && m0.repoeDesde ? m0.repoeDesde : hoje) : null; }
-    if (e.dataset.id) { const m = F.byId(st.meta, e.dataset.id); m.hist.push({ em: hoje, acao: 'ajustada' }); Object.assign(m, d); F.touch(m); } else F.addMeta(st, d);
+    if (e.dataset.id) { const m = F.byId(st.meta, e.dataset.id); m.hist.push({ em: hoje, acao: 'ajustada' }); Object.assign(m, d); F.touch(m); } else { const nm = F.addMeta(st, d); const ck = document.getElementById('xtira');
+      if (d.tipo === 'reposicao' && d.repoe && d.alvo && ck && ck.checked) { const r = F.guardarDinheiro(st, d.repoe, d.alvo, { retirada: true, data: hoje, descricao: 'Usado para ' + d.nome }); r.usoPara = nm.id; F.touch(r); toast('Meta criada e ' + F.fmt(d.alvo) + ' saíram da reserva'); } }
     closeSheet(); save();
   },
   pausar: e => { const m = F.byId(st.meta, e.dataset.id); m.pausada = !m.pausada; m.hist.push({ em: hoje, acao: m.pausada ? 'pausada' : 'retomada' }); F.touch(m); save(); },
@@ -2058,7 +2060,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '197872f907'; window.FMV_VER_DATA = '16/12/2026 07:10';
+<script>window.FMV_VER = 'd1169014e8'; window.FMV_VER_DATA = '16/12/2026 07:14';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
