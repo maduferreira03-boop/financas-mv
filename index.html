@@ -996,7 +996,7 @@ const esc = v => String(v === null || v === undefined ? '' : v).replace(/[&<>"']
 const A = (c, m) => esc(F.fmt(c, m));
 const KEY = 'fmv-dados-v1';
 let st, hoje, persist = 'memoria', cloud = null, syncOn = false, syncMsg = '', synced = {}, writing = false, queue = new Map();
-const ui = { ano: null, mes: null, semN: null, horiz: null, lancTab: 'receitas', loteLinhas: [], loteData: null, lotePessoa: 'Madu', contasDias: 14, rel: { tipo: 'mes', ref: null, pessoa: 'Todos' }, semRef: null, passo: 1, filtro: { q: '', mes: '', tipo: '', conferir: false }, prev: null, restore: null };
+const ui = { ano: null, mes: null, semN: null, horiz: null, lancTab: 'gasto', loteLinhas: [], loteData: null, lotePessoa: 'Madu', contasDias: 14, rel: { tipo: 'mes', ref: null, pessoa: 'Todos' }, semRef: null, passo: 1, filtro: { q: '', mes: '', tipo: '', conferir: false }, prev: null, restore: null };
 
 /* ---------- cotação automática ---------- */
 let cotSt = { estado: '', msg: '' }, cotUltima = 0, cspBloqueou = false;
@@ -1228,6 +1228,7 @@ function render() {
   if (F.ajustarMetas2026(st) | F.ajustarIphone(st) | F.ligarIphoneReserva(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
   if (ui.ano && ui.mes) { const fim = F.addDays(F.addMonths(ui.ano + '-' + String(ui.mes).padStart(2, '0') + '-01', 1), -1); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
+  if (v === 'lancar' && ui.ultimaTela !== 'lancar') { ui.lancTab = ui.lancProx || 'gasto'; ui.lancProx = null; } ui.ultimaTela = v;
   $('#main').innerHTML = fn();
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao'].includes(v) ? 'mais' : v)));
   const demo = st.lanc.some(l => l.origem === 'demo' && !l.del);
@@ -1325,7 +1326,7 @@ function linhasLanc(L) {
 }
 
 function lancar() {
-  const tabs = [['receitas', 'Receitas da semana'], ['gasto', 'Gasto'], ['pagamento', 'Pagar conta'], ['mover', 'Aporte / transferência']];
+  const tabs = [['gasto', 'Gastos'], ['receitas', 'Receitas'], ['pagamento', 'Pagar conta'], ['mover', 'Aporte / transferência']];
   let body = '';
   if (ui.lancTab === 'receitas') {
     if (!ui.loteLinhas.length) ui.loteLinhas = [{ cliente: '', valor: '', status: 'recebida', parte: '' }];
@@ -1519,7 +1520,7 @@ function fechar() {
     const tot = p => r.filter(l => l.pessoa === p).reduce((s, l) => s + (F.realAUD(l) || 0), 0);
     corpo = `<div class="grid3"><div><span>Madu recebeu</span><b>${A(tot('Madu'))}</b></div><div><span>Vini recebeu</span><b>${A(tot('Vini'))}</b></div><div><span>Ainda a receber</span><b>${A(pend.reduce((s, l) => s + F.aReceber(l), 0))}</b></div></div>
     ${pend.map(l => `<div class="li"><span>${esc(l.cliente || l.categoria)} · ${esc(l.pessoa)} · ${brDate(l.data)}</span><b>${A(F.aReceber(l))}</b><button class="sm" data-act="receber" data-id="${esc(l.id)}">Recebido</button><button class="sm" data-act="adiar" data-id="${esc(l.id)}">Próx. semana</button></div>`).join('')}
-    <a class="btn" href="#lancar">Faltou alguma? Lançar receitas</a>`;
+    <button class="btn" data-act="lancReceita">Faltou alguma? Lançar receitas</button>`;
   } else if (n === 2) { corpo = vencLista(F.vencimentos(st, ws, 6)) || '<p class="muted">Sem contas vencidas ou a vencer nesta semana.</p>'; }
   else if (n === 3) {
     const pend = L.filter(l => (l.tipo === 'despesa' || l.tipo === 'parcela') && l.status !== 'pago');
@@ -2002,7 +2003,7 @@ const act = {
   editarRec: e => { ui.voltaRes = 'rec'; sheet(editSheet(e.dataset.id)); },
   editarRes: e => { ui.voltaRes = true; sheet(editSheet(e.dataset.id)); },
   moverSem: e => { const l = F.byId(st.lanc, e.dataset.id); const v = +e.dataset.v; const de = l.data; l.data = F.addDays(l.data, v); l.dataEstimada = false; l.hist.push({ em: hoje, acao: 'movido de ' + de + ' para ' + l.data }); F.touch(l); closeSheet(); save(); toast('Movido para ' + F.fmtBR(l.data)); },
-  lancReceita: () => { ui.lancTab = 'receitas'; location.hash = '#lancar'; },
+  lancReceita: () => { ui.lancProx = 'receitas'; location.hash = '#lancar'; },
   quitar: e => { const m = F.byId(st.meta, e.dataset.id); const p = F.progressoMeta(st, m);
     sheet(`<h3>Marcar como quitada: ${esc(m.nome)}</h3><p>Pagamentos lançados: <b>${A(m.tipo === 'reserva' ? p.s.saldo : p.s.confirmado, m.moeda)}</b> de ${A(m.alvo, m.moeda)}. Falta ${A(p.falta, m.moeda)}.</p><p class="muted">O app registra essa diferença como “quitada sem lançamento”, fora do caixa: não mexe no saldo das contas, nos gastos nem no guardado. Ela aparece no histórico da meta e pode ser excluída depois.</p><label>Data da quitação<input id="qd" type="date" value="${esc(F.ultimoPagamentoMeta(st, m) || hoje)}"></label><div class="row"><button class="pri" data-act="quitarOk" data-id="${esc(m.id)}">Marcar como quitada</button><button data-act="fechar">Cancelar</button></div>`); },
   quitarOk: e => { const d = document.getElementById('qd').value || hoje; if (F.quitarMeta(st, e.dataset.id, d)) { closeSheet(); save(); toast('Meta quitada: foi para Concluídas'); } },
@@ -2073,7 +2074,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '28d0f8211e'; window.FMV_VER_DATA = '16/12/2026 07:25';
+<script>window.FMV_VER = '4fd0f028d8'; window.FMV_VER_DATA = '16/12/2026 07:28';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
