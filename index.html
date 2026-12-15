@@ -106,6 +106,7 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .meta-i{display:block;color:inherit;text-decoration:none;padding:10px 0;border-bottom:1px solid var(--line)}.meta-h{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.meta-h span{color:var(--mut);font-weight:700}
 .meta-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;font-size:13px;color:var(--mut)}.meta-n b{display:block;color:var(--ink);font-size:14px}
 .sheet-x{position:sticky;top:0;float:right;z-index:2;width:40px;height:40px;min-height:40px;margin:-6px -6px 0 8px;padding:0;border-radius:50%;border:0;background:var(--bg3);color:var(--ink);font-size:18px;font-weight:700;line-height:40px;text-align:center;cursor:pointer}
+[hidden]{display:none!important}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -2094,7 +2095,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '947bea4721'; window.FMV_VER_DATA = '16/12/2026 07:38';
+<script>window.FMV_VER = '9febb3716f'; window.FMV_VER_DATA = '16/12/2026 07:44';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
