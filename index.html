@@ -107,6 +107,17 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .meta-n{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;font-size:13px;color:var(--mut)}.meta-n b{display:block;color:var(--ink);font-size:14px}
 .sheet-x{position:sticky;top:0;float:right;z-index:2;width:40px;height:40px;min-height:40px;margin:-6px -6px 0 8px;padding:0;border-radius:50%;border:0;background:var(--bg3);color:var(--ink);font-size:18px;font-weight:700;line-height:40px;text-align:center;cursor:pointer}
 [hidden]{display:none!important}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+.av{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:50%;object-fit:cover;flex:none;font-weight:700;font-size:14px;color:#fff;background:#8a8f98;vertical-align:middle}
+.av.m{background:#c2577a}.av.v{background:#3b7bbf}.av.x{background:var(--bg3);color:var(--mut)}
+.av.sm{width:20px;height:20px;font-size:11px;margin-right:6px}.av.lg{width:64px;height:64px;font-size:26px}
+.por{display:flex!important;align-items:center;font-size:12px;color:var(--mut);margin-top:3px}
+.por-ed{display:flex;align-items:center;gap:10px;margin:4px 0 10px}
+.quem-box .row button{display:inline-flex;align-items:center}
+.perfil{display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.perfil>div{flex:1}
+.perfil label.btn{display:inline-flex;cursor:pointer;position:relative}
+.quem-t{margin:14px 0 6px}
+.chip.quem{display:inline-flex;align-items:center;text-align:left}.chip.quem small{display:block;font-weight:700;color:inherit}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
@@ -248,11 +259,23 @@ function migrate(s) {
   }
   for (const [id, nome] of CAT_RESERVA) if (!s.meta.some(m => m.id === id)) s.meta.push({ id, nome, tipo: 'reserva', responsaveis: 'Casal', prioridade: id === 'reserva-geral' ? 1 : 2, alvo: null, moeda: 'AUD',
     prazo: null, semanal: null, pausada: false, saldoInicial: 0, inicialConta: null, inicialCash: null, dataRef: null, confirmadoOrigem: null, origem: 'padrao', notas: '', conferir: [], hist: [], upd: 1 });
+  for (const k of ['lanc', 'comp', 'oc', 'meta', 'plano']) for (const o of s[k] || []) marcarHist(o);
   s.schema = SCHEMA; return s;
 }
 function live(arr) { return arr.filter(x => !x.del); }
 function byId(arr, id) { return arr.find(x => x.id === id && !x.del); }
-function touch(o) { o.upd = Date.now(); return o; }
+// Autoria: perfil ativo neste aparelho ('Madu' | 'Vini' | null). Cada ação registrada no histórico ganha 'quem'.
+let ATOR = null;
+function setAtor(a) { ATOR = a === 'Madu' || a === 'Vini' ? a : null; return ATOR; }
+function getAtor() { return ATOR; }
+// Entradas antigas (ou vindas de versão sem autoria) ficam com quem = null: nunca recebem um autor inventado.
+function marcarHist(o) { if (o && Array.isArray(o.hist)) for (const h of o.hist) if (h && !('quem' in h)) h.quem = null; return o; }
+function touch(o) { o.upd = Date.now(); if (Array.isArray(o.hist)) for (const h of o.hist) if (h && !('quem' in h)) h.quem = ATOR; return o; }
+// Quem cadastrou e o que cada pessoa fez depois (pago, editado…), sem trocar o autor.
+function autoria(l) {
+  const acoes = (l.hist || []).filter(h => h.quem).map(h => ({ quem: h.quem, em: h.em, acao: /pag|recebid|status pago|quitad/.test(h.acao || '') && !/status pendente/.test(h.acao || '') ? 'pago' : 'editado' }));
+  return { por: l.por || null, porEm: l.porEm || null, acoes, ultima: acoes.length ? acoes[acoes.length - 1] : null };
+}
 
 /* ---------- lançamentos ---------- */
 // tipos: receita | despesa | parcela | aporte | transferencia
@@ -264,6 +287,7 @@ function addLanc(st, l) {
     planoId: null, parcelaN: null, ocId: null, contaDestino: null, naoCaixa: false, aud: null,
     cambio: null, taxa: 0, origem: 'manual', ref: '', flags: [], hist: []
   }, l);
+  if (!x.por && ATOR) x.por = ATOR; if (x.por && !x.porEm) x.porEm = todayISO();
   if (x.tipo !== 'receita') x.pessoa = 'Casal'; // despesas, parcelas e reservas são do casal
   if (x.status === null) x.status = x.tipo === 'receita' ? 'recebida' : 'pago';
   if (x.realizado === null) x.realizado = (x.status === 'recebida' || x.status === 'pago') ? x.valor : 0;
@@ -308,6 +332,7 @@ function addComp(st, c) {
   const x = Object.assign({ id: uid('C'), nome: '', categoria: 'Outros', responsavel: 'Casal', valor: null, estimado: true,
     frequencia: 'mensal', tipoValor: 'recorrente', inicio: todayISO(), forma: '', debitoAuto: false, moeda: 'AUD',
     orcamento: false, lembretes: null, ativo: true, canceladoEm: null, freqConfirmada: true, hist: [] }, c);
+  if (!x.por && ATOR) x.por = ATOR; if (x.por && !x.porEm) x.porEm = todayISO();
   touch(x); st.comp.push(x); return x;
 }
 // Repetição personalizada: 'cada-N-d' (dias), 'cada-N-s' (semanas), 'cada-N-m' (meses)
@@ -348,7 +373,7 @@ function gerarOcorrencias(st, hoje, dias) {
       if (st.oc.some(o => o.id === id)) continue;
       // upd 1: um vencimento recém-gerado nunca sobrescreve a versão editada que veio do outro aparelho
       st.oc.push({ id, compId: c.id, vencOriginal: d, venc: d, valor: c.valor, estimado: c.estimado || c.valor === null,
-        cancelada: false, autoConfirmar: !!c.debitoAuto, hist: [], upd: 1 });
+        cancelada: false, autoConfirmar: !!c.debitoAuto, por: c.por || null, hist: [], upd: 1 });
       novas++;
     }
   }
@@ -396,8 +421,9 @@ function pagarOc(st, ocId, p) {
   }
   const l = addLanc(st, { tipo: 'despesa', data: p.data || todayISO(), categoria: c.categoria, descricao: c.nome + (p.obs ? ' · ' + p.obs : ''),
     pessoa: p.pessoa || c.responsavel || 'Casal', conta: p.conta || c.forma || '', moeda: p.moeda || 'AUD', valor: p.valor, realizado: p.valor,
-    status: 'pago', ocId, aud: p.aud === undefined ? null : p.aud, cambio: p.cambio || null, taxa: p.taxa || 0, fonteMetaId: p.fonteMetaId || null });
+    status: 'pago', ocId, por: c.por || undefined, aud: p.aud === undefined ? null : p.aud, cambio: p.cambio || null, taxa: p.taxa || 0, fonteMetaId: p.fonteMetaId || null });
   if (l.moeda !== 'AUD' && l.aud === null) l.flags.push('Pagamento em ' + l.moeda + ' sem cotação/valor em AUD');
+  l.hist.push({ em: l.data, acao: 'pago' }); touch(l);
   oc.hist.push({ em: l.data, acao: 'pagamento', valor: p.valor, moeda: l.moeda, lanc: l.id }); oc.autoConfirmar = false; touch(oc); return l;
 }
 /* ---------- repetir um lançamento ---------- */
@@ -415,7 +441,7 @@ function candidatosRepeticao(st, l, inicio, frequencia) {
 function repetirLanc(st, lancId, p) {
   const l = byId(st.lanc, lancId); const hoje = p.hoje || todayISO();
   const c = addComp(st, { nome: p.nome || l.descricao || l.categoria, categoria: l.categoria, valor: p.valor, estimado: false, frequencia: p.frequencia || 'semanal', inicio: p.inicio,
-    tipoValor: 'recorrente', forma: l.conta || '', moeda: l.moeda || 'AUD', origemLanc: l.id });
+    tipoValor: 'recorrente', forma: l.conta || '', moeda: l.moeda || 'AUD', origemLanc: l.id, por: l.por || undefined });
   c.hist.push({ em: hoje, acao: 'criada a partir do lançamento de ' + fmtBR(l.data) });
   const cand = new Map(candidatosRepeticao(st, l, p.inicio, c.frequencia).map(x => [x.lanc.id, x]));
   const escolhidos = (p.vincular || []).map(id => cand.get(id)).filter(Boolean);
@@ -989,7 +1015,7 @@ function demo(st, hoje) {
   return { c1, m };
 }
 
-const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
+const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch, setAtor, getAtor, marcarHist, autoria,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, rotuloFreq, freqPassos, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
   cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, ligarIphoneReserva, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
@@ -1129,8 +1155,8 @@ function applyRemote(snap) {
     if (kind === 'settings') { if ((b.upd || 0) > (st.settings.upd || 0)) { st.settings = Object.assign({}, b.o); mudou = true; } synced[key] = Math.max(synced[key] || 0, b.upd || 0); continue; }
     if (!st[kind]) continue; const id = key.slice(kind.length + 1);
     const i = st[kind].findIndex(x => x.id === id);
-    if (i < 0) { st[kind].push(JSON.parse(JSON.stringify(b.o))); mudou = true; }
-    else if ((b.upd || 0) > (st[kind][i].upd || 0)) { st[kind][i] = JSON.parse(JSON.stringify(b.o)); mudou = true; }
+    if (i < 0) { st[kind].push(F.marcarHist(JSON.parse(JSON.stringify(b.o)))); mudou = true; }
+    else if ((b.upd || 0) > (st[kind][i].upd || 0)) { st[kind][i] = F.marcarHist(JSON.parse(JSON.stringify(b.o))); mudou = true; }
     synced[key] = Math.max(synced[key] || 0, b.upd || 0);
   }
   if (mudou) { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { } render(); }
@@ -1199,6 +1225,20 @@ function badge() {
 const anoMin = () => F.anoInicial(st) || 1900;
 const anoPadrao = () => Math.max(anoMin(), +hoje.slice(0, 4));
 const PESSOAS = ['Madu', 'Vini', 'Casal'];
+/* ---------- perfis (quem lançou) ---------- */
+const PERFIL_PAD = { Madu: { nome: 'Madu', foto: '' }, Vini: { nome: 'Vinícius', foto: '' } };
+function perfis() { const p = st.settings.perfis || {}; return { Madu: Object.assign({}, PERFIL_PAD.Madu, p.Madu), Vini: Object.assign({}, PERFIL_PAD.Vini, p.Vini) }; }
+function nomePerfil(k) { return k ? (perfis()[k] || { nome: k }).nome : 'sem autor'; }
+// Perfil ativo: pelo login (cada um entra com o próprio e-mail); sem login, pela escolha feita neste aparelho.
+function perfilLogin() { if (!fbUser || !fbUser.emailVerified || !fbUser.email) return null; const i = (window.FMV_FB_EMAILS || []).map(x => x.toLowerCase()).indexOf(fbUser.email.toLowerCase()); return i === 0 ? 'Madu' : i === 1 ? 'Vini' : null; }
+function perfilLocal() { try { const v = localStorage.getItem('fmv-perfil'); return v === 'Madu' || v === 'Vini' ? v : null; } catch (e) { return null; } }
+function perfilAtivo() { return perfilLogin() || perfilLocal(); }
+function avatar(k, cls) { const p = k ? perfis()[k] : null; const c = 'av ' + (cls || '') + (k === 'Vini' ? ' v' : k === 'Madu' ? ' m' : ' x');
+  return p && p.foto ? `<img class="${c}" src="${esc(p.foto)}" alt="">` : `<span class="${c}" aria-hidden="true">${k ? esc((p ? p.nome : k).slice(0, 1).toUpperCase()) : '?'}</span>`; }
+function autorLinha(l) { const a = F.autoria(l); const outro = a.ultima && a.ultima.quem !== a.por ? ` · ${a.ultima.acao === 'pago' ? 'pago' : 'editado'} por ${esc(nomePerfil(a.ultima.quem))}` : '';
+  return `<span class="por">${avatar(a.por, 'sm')}${a.por ? 'Lançado por ' + esc(nomePerfil(a.por)) : 'Sem autor'}${outro}</span>`; }
+function escolherPerfilHTML() { const p = perfis();
+  return `<div class="quem-box"><b>Quem está lançando neste aparelho?</b><div class="row">${['Madu', 'Vini'].map(k => `<button data-act="perfilAqui" data-v="${k}">${avatar(k, 'sm')} ${esc(p[k].nome)}</button>`).join('')}</div><p class="muted">Fica salvo só neste aparelho. Dá para trocar em Mais › Perfis.</p></div>`; }
 const opt = (arr, sel) => arr.map(v => Array.isArray(v) ? `<option value="${esc(v[0])}"${v[0] === sel ? ' selected' : ''}>${esc(v[1])}</option>` : `<option${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
 const brDate = iso => esc(F.fmtBR(iso));
 const dia = iso => { const d = new Date(iso + 'T00:00:00Z'); return ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'][d.getUTCDay()] + ' ' + F.fmtBR(iso).slice(0, 5); };
@@ -1232,16 +1272,16 @@ async function baixar(nome, texto, tipo) {
 }
 
 /* ---------- telas ---------- */
-const VIEWS = { meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
+const VIEWS = { perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
-  hoje = F.todayISO(); F.gerarOcorrencias(st, hoje);
+  hoje = F.todayISO(); F.setAtor(perfilAtivo()); F.gerarOcorrencias(st, hoje);
   if (ui.resRef) { const fim = F.addDays(F.weekStart(ui.resRef, st.settings.weekStart), 6); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   if (F.ajustarMetas2026(st) | F.ajustarIphone(st) | F.ligarIphoneReserva(st) | (F.corrigirDatas2026(st) > 0)) { save(); return; }
   if (ui.ano && ui.mes) { const fim = F.addDays(F.addMonths(ui.ano + '-' + String(ui.mes).padStart(2, '0') + '-01', 1), -1); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   if (v === 'lancar' && ui.ultimaTela !== 'lancar') { ui.lancTab = ui.lancProx || 'gasto'; ui.lancProx = null; } ui.ultimaTela = v;
   $('#main').innerHTML = fn();
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao'].includes(v) ? 'mais' : v)));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis'].includes(v) ? 'mais' : v)));
   const demo = st.lanc.some(l => l.origem === 'demo' && !l.del);
   $('#demo').hidden = !demo; badge();
 }
@@ -1327,12 +1367,12 @@ function semana() {
   ${fe ? `<p><span class="pill ${fe.aberto ? 'warn' : 'ok'}">${fe.aberto ? 'Reaberta' : 'Fechada'}</span> ${fe.pendencias.length} pendência(s)</p>` : ''}
   <div class="grid3"><div><span>Entrou</span><b>${A(rec)}</b></div><div><span>Saiu</span><b>${A(sai)}</b></div><div><span>Separado</span><b>${A(ap)}</b></div></div></section>
   ${atras.length ? `<section class="card"><h3>Contas desta semana e atrasadas</h3>${vencLista(atras)}</section>` : ''}
-  <section class="card"><h3>Lançamentos</h3>${L.length ? linhasLanc(L) : '<p class="muted">Nada lançado nesta semana.</p>'}</section>`;
+  <section class="card"><h3>Lançamentos</h3>${L.length ? linhasLanc(L, true) : '<p class="muted">Nada lançado nesta semana.</p>'}</section>`;
 }
-function linhasLanc(L) {
+function linhasLanc(L, comAutor) {
   return L.map(l => { const s = l.tipo === 'receita' ? '' : (l.tipo === 'aporte' || l.tipo === 'transferencia' ? '↔ ' : '−');
     return `<div class="li lanc" data-act="editar" data-id="${esc(l.id)}"><span><small>${esc(dia(l.data))}${l.dataEstimada ? '*' : ''} · ${esc(l.tipo)} · ${esc(l.pessoa)}</small>${esc(l.cliente || l.descricao || l.categoria)} <small>${esc(l.categoria)}</small>
-    ${l.status !== 'pago' && l.status !== 'recebida' ? `<span class="pill warn">${esc(l.status)}</span>` : ''}${l.naoCaixa ? '<span class="pill">fora do caixa</span>' : ''}${(l.flags || []).length ? '<span class="pill warn">a conferir</span>' : ''}${F.foraDoSaldo(st, l) ? '<span class="pill warn">fora do saldo</span>' : ''}${pendente('lanc', l) ? '<span class="pill">não sincronizado</span>' : ''}${l.moeda !== 'AUD' && l.aud === null ? '<span class="pill bad">sem cotação</span>' : ''}</span>
+    ${l.status !== 'pago' && l.status !== 'recebida' ? `<span class="pill warn">${esc(l.status)}</span>` : ''}${l.naoCaixa ? '<span class="pill">fora do caixa</span>' : ''}${(l.flags || []).length ? '<span class="pill warn">a conferir</span>' : ''}${F.foraDoSaldo(st, l) ? '<span class="pill warn">fora do saldo</span>' : ''}${pendente('lanc', l) ? '<span class="pill">não sincronizado</span>' : ''}${l.moeda !== 'AUD' && l.aud === null ? '<span class="pill bad">sem cotação</span>' : ''}${comAutor ? autorLinha(l) : ''}</span>
     <b class="${l.tipo === 'receita' ? 'pos' : ''}">${s}${A(l.status === 'parcial' ? l.realizado : l.valor, l.moeda)}</b></div>`; }).join('');
 }
 
@@ -1366,7 +1406,9 @@ function lancar() {
     <label>Descrição<input id="mdesc"></label><button class="pri" data-act="salvarMov">Salvar</button>
     <p class="muted">Aporte reduz o dinheiro livre mas continua no total do casal. Transferência entre contas e acerto entre vocês não mudam o total.</p>`;
   }
-  return `<section class="card"><div class="tabs">${tabs.map(([k, t]) => `<button class="${ui.lancTab === k ? 'on' : ''}" data-act="ltab" data-v="${k}">${t}</button>`).join('')}</div>${body}</section>`;
+  const quem = perfilAtivo();
+  return `${quem ? '' : `<section class="card">${escolherPerfilHTML()}</section>`}<section class="card"><div class="tabs">${tabs.map(([k, t]) => `<button class="${ui.lancTab === k ? 'on' : ''}" data-act="ltab" data-v="${k}">${t}</button>`).join('')}</div>${body}</section>
+  <a class="menu" href="#lista"><b>Ver lançamentos</b><span>${quem ? 'Você está lançando como ' + esc(nomePerfil(quem)) + '. ' : ''}Quem lançou cada registro, com filtro por pessoa</span></a>`;
 }
 function freqDoForm() { const v = val('grep'); if (v !== 'custom') return v; const n = Math.max(1, parseInt(val('grn'), 10) || 1); return 'cada-' + n + '-' + (val('gru') || 's'); }
 function previaRep() { const e = document.getElementById('grepv'); if (!e) return; const fr = freqDoForm(); const c = document.getElementById('grepc'); if (c) c.hidden = val('grep') !== 'custom';
@@ -1589,20 +1631,29 @@ function relatorios() {
 }
 
 function lista() {
-  const f = ui.filtro;
-  let L = F.live(st.lanc).filter(l => (!f.mes || l.data.startsWith(f.mes)) && (!f.tipo || l.tipo === f.tipo) && (!f.conferir || (l.flags || []).length) && (!f.origem || l.origem === f.origem));
+  const f = ui.filtro; const quem = f.quem || 'Todos';
+  let L = F.live(st.lanc).filter(l => (!f.mes || l.data.startsWith(f.mes)) && (!f.tipo || l.tipo === f.tipo) && (!f.cat || l.categoria === f.cat) && (!f.conferir || (l.flags || []).length) && (!f.origem || l.origem === f.origem));
   if (f.q) { const q = f.q.toLowerCase(); L = L.filter(l => [l.cliente, l.descricao, l.categoria, l.ref].join(' ').toLowerCase().includes(q)); }
   if (f.ids) L = L.filter(l => f.ids.includes(l.id));
+  // Totais por quem lançou, no período e filtros escolhidos (receitas se o filtro for Receitas; senão, gastos)
+  const somaRec = f.tipo === 'receita'; const soma = { Todos: 0, Madu: 0, Vini: 0, sem: 0 };
+  for (const l of L) { if (somaRec ? l.tipo !== 'receita' : !(l.tipo === 'despesa' || l.tipo === 'parcela')) continue; const v = F.realAUD(l) || 0; soma.Todos += v; soma[l.por === 'Madu' || l.por === 'Vini' ? l.por : 'sem'] += v; }
+  if (quem !== 'Todos') L = L.filter(l => quem === 'sem' ? !l.por : l.por === quem);
   L.sort((a, b) => a.data < b.data ? 1 : -1);
+  const P = perfis(); const chip = (k, rot) => `<button class="chip quem${quem === k ? ' on' : ''}" data-act="filtroQuem" data-v="${k}">${k === 'Todos' || k === 'sem' ? '' : avatar(k, 'sm')}<span>${esc(rot)}<small>${A(soma[k])}</small></span></button>`;
   return `<section class="card"><h2>Lançamentos</h2>${f.titulo ? `<p>${esc(f.titulo)} <button class="sm" data-act="limparFiltro">Limpar</button></p>` : ''}
   <div class="row"><input id="fq" placeholder="Buscar" value="${esc(f.q)}"><input id="fm" type="month" value="${esc(f.mes)}"><select id="ft">${opt([['', 'Todos os tipos'], ['receita', 'Receitas'], ['despesa', 'Despesas'], ['parcela', 'Parcelas'], ['aporte', 'Aportes'], ['transferencia', 'Transferências']], f.tipo)}</select>
+  <select id="fcat">${opt([['', 'Todas as categorias']].concat(st.settings.catDespesa.concat(st.settings.catReceita).map(c => [c, c])), f.cat || '')}</select>
   <label class="ck"><input type="checkbox" id="fc" ${f.conferir ? 'checked' : ''}> Só a conferir</label><button data-act="filtrar">Filtrar</button></div>
-  <p class="muted">${L.length} lançamento(s). * = data estimada pela semana da planilha.</p>${linhasLanc(L.slice(0, 300))}${L.length > 300 ? '<p class="muted">Mostrando 300. Use os filtros.</p>' : ''}</section>`;
+  <h4 class="quem-t">Quem lançou · ${somaRec ? 'receitas' : 'gastos'} ${f.mes ? 'de ' + esc(F.nomeMes(f.mes)) : f.titulo ? 'do período' : 'de todo o período'}</h4>
+  <div class="chips quem-chips">${chip('Todos', 'Todos')}${chip('Madu', P.Madu.nome)}${chip('Vini', P.Vini.nome)}${soma.sem || quem === 'sem' ? chip('sem', 'Sem autor') : ''}</div>
+  <p class="muted">${L.length} lançamento(s). * = data estimada pela semana da planilha.</p>${linhasLanc(L.slice(0, 300), true)}${L.length > 300 ? '<p class="muted">Mostrando 300. Use os filtros.</p>' : ''}</section>`;
 }
 function editSheet(id) {
   const l = F.byId(st.lanc, id);
   const c = v => v === null || v === undefined ? '' : esc((v / 100).toFixed(2).replace('.', ','));
-  return `<h3>Editar lançamento</h3>${l.ref ? `<p class="muted">Origem: ${esc(l.ref)}${l.semanaOrigem ? ' · semana original ' + esc(l.semanaOrigem) : ''}</p>` : ''}
+  const au = F.autoria(l);
+  return `<h3>Editar lançamento</h3><p class="por-ed">${avatar(au.por)}<span>${au.por ? 'Lançado por <b>' + esc(nomePerfil(au.por)) + '</b>' + (au.porEm ? ' em ' + brDate(au.porEm) : '') : 'Sem autor (lançado antes dos perfis)'}</span></p>${l.ref ? `<p class="muted">Origem: ${esc(l.ref)}${l.semanaOrigem ? ' · semana original ' + esc(l.semanaOrigem) : ''}</p>` : ''}
   ${(l.flags || []).length ? `<ul class="warnline">${l.flags.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
   <div class="row"><label>Tipo<select id="et">${opt(['receita', 'despesa', 'parcela', 'aporte', 'transferencia'], l.tipo)}</select></label><label>Data<input id="ed" type="date" value="${esc(l.data)}"></label>${l.tipo === 'receita' ? `<label>Quem recebeu<select id="ep">${opt(['Madu', 'Vini'], l.pessoa)}</select></label>` : ''}</div>
   <div class="row"><label>Categoria<input id="ec" list="dlcat" value="${esc(l.categoria)}"></label><datalist id="dlcat">${st.settings.catDespesa.concat(st.settings.catReceita).map(x => `<option value="${esc(x)}">`).join('')}</datalist><label>Cliente/fornecedor<input id="ecl" value="${esc(l.cliente)}"></label></div>
@@ -1619,13 +1670,26 @@ function editSheet(id) {
   <label class="ck"><input type="checkbox" id="eok"> Marcar como conferido (limpa os avisos)</label>
   <div class="row"><button class="pri" data-act="salvarEdit" data-id="${esc(l.id)}">Salvar</button><button class="danger" data-act="excluir" data-id="${esc(l.id)}">Excluir</button><button data-act="fechar">Fechar</button></div>
   ${cloud && syncOn ? `<p class="muted">Sincronização: ${pendente('lanc', l) ? '<b>pendente</b> (ainda não chegou na nuvem do casal)' : 'enviado para a nuvem do casal'}</p>` : ''}
-  ${l.hist && l.hist.length ? `<h4>Histórico</h4><ul>${l.hist.map(h => `<li>${esc(h.em)} · ${esc(h.acao)}</li>`).join('')}</ul>` : ''}`;
+  ${l.hist && l.hist.length ? `<h4>Histórico</h4><ul>${l.hist.map(h => `<li>${esc(h.em)} · ${esc(h.acao)}${h.quem ? ' · por ' + esc(nomePerfil(h.quem)) : ''}</li>`).join('')}</ul>` : ''}`;
 }
 
+function perfisView() {
+  const P = perfis(); const login = perfilLogin(); const aqui = perfilAtivo();
+  return `<section class="card"><h2>Perfis</h2><p class="muted">Cada lançamento guarda quem cadastrou. Nome e foto aparecem só na lista de Lançamentos.</p>
+  ${['Madu', 'Vini'].map(k => `<div class="perfil">${avatar(k, 'lg')}<div><label>Nome<input id="pn-${k}" value="${esc(P[k].nome)}"></label>
+   <div class="row"><label class="btn sm">Trocar foto<input type="file" accept="image/*" data-foto="${k}" class="vh"></label>${P[k].foto ? `<button class="sm" data-act="perfilSemFoto" data-v="${k}">Remover foto</button>` : ''}</div></div></div>`).join('')}
+  <button class="pri" data-act="perfisOk">Salvar nomes</button></section>
+  <section class="card"><h3>Quem usa este aparelho</h3>${login ? `<p>${avatar(login, 'sm')} <b>${esc(P[login].nome)}</b>, pelo login de ${esc(fbUser.email)}.</p><p class="muted">Com login, o perfil é sempre o da pessoa que entrou.</p>`
+    : `<div class="row">${['Madu', 'Vini'].map(k => `<button class="${aqui === k ? 'pri' : ''}" data-act="perfilAqui" data-v="${k}">${avatar(k, 'sm')} ${esc(P[k].nome)}</button>`).join('')}</div><p class="muted">Sem login, a escolha fica salva só neste aparelho.</p>`}</section>`;
+}
+function salvarPerfis(fn) { const p = perfis(); fn(p); st.settings.perfis = p; F.touch(st.settings); save(); }
+function fotoPequena(file) { return new Promise((ok, erro) => { const r = new FileReader(); r.onerror = erro; r.onload = () => { const img = new Image(); img.onerror = erro; img.onload = () => {
+  const t = 160, c = document.createElement('canvas'); c.width = c.height = t; const lado = Math.min(img.width, img.height);
+  c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, t, t); ok(c.toDataURL('image/jpeg', 0.8)); }; img.src = r.result; }; r.readAsDataURL(file); }); }
 function mais() {
   const links = [['#fechar', 'Fechamento semanal', 'Cinco passos para conferir a semana'], ['#semana', 'Visão da semana', 'Tudo de segunda a domingo'], ['#relatorios', 'Relatórios', 'Planejado × realizado, por pessoa e categoria'],
     ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
-    ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
+    ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#perfis', 'Perfis', 'Nome e foto de Madu e Vinícius'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
   return `<section class="card">${links.map(([h, t, s]) => `<a class="menu" href="${h}"><b>${t}</b><span>${s}</span></a>`).join('')}</section>
   <p class="muted" id="versaoApp" style="text-align:center">${window.FMV_VER ? `Versão ${esc(window.FMV_VER_DATA || '')} · ${esc(window.FMV_VER)}` : 'Versão do Claude'}</p>`;
 }
@@ -1989,8 +2053,12 @@ const act = {
   rnav: e => { const r = ui.rel; const n = +e.dataset.v; const antes = r.ref; r.ref = r.tipo === 'semana' ? F.addDays(r.ref, 7 * n) : r.tipo === 'mes' ? F.addMonths(r.ref.slice(0, 7) + '-01', n) : F.addMonths(r.ref.slice(0, 4) + '-01-01', 12 * n); const ip = F.inicioPlano(st); const fimP = r.tipo === 'semana' ? F.addDays(F.weekStart(r.ref, st.settings.weekStart), 6) : r.tipo === 'mes' ? F.addDays(F.addMonths(r.ref.slice(0, 7) + '-01', 1), -1) : r.ref.slice(0, 4) + '-12-31'; if (fimP < ip) { r.ref = antes; return toast('O planejamento começa em ' + ip.slice(0, 4)); } render(); },
   drill: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g[e.dataset.v].map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
   drillCat: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g.despesas.concat(r.g.parcelas).filter(l => (l.categoria || 'Sem categoria') === e.dataset.v).map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
-  filtrar: () => { ui.filtro = { q: val('fq'), mes: val('fm'), tipo: val('ft'), conferir: $('#fc').checked }; render(); },
+  filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
   limparFiltro: () => { ui.filtro = { q: '', mes: '', tipo: '', conferir: false }; render(); },
+  filtroQuem: e => { ui.filtro.quem = e.dataset.v; render(); },
+  perfilAqui: e => { try { localStorage.setItem('fmv-perfil', e.dataset.v); } catch (err) { } render(); toast('Lançando como ' + nomePerfil(e.dataset.v)); },
+  perfisOk: () => { salvarPerfis(p => { for (const k of ['Madu', 'Vini']) { const n = val('pn-' + k).trim(); if (n) p[k].nome = n; } }); toast('Perfis salvos'); },
+  perfilSemFoto: e => salvarPerfis(p => { p[e.dataset.v].foto = ''; }),
   editar: e => sheet(editSheet(e.dataset.id)),
   salvarEdit: e => { const l = F.byId(st.lanc, e.dataset.id); const valorAntes = l.valor;
     Object.assign(l, { tipo: val('et'), data: val('ed'), pessoa: val('et') === 'receita' ? (val('ep') || l.pessoa) : 'Casal', categoria: val('ec'), cliente: val('ecl'), descricao: val('eds'), valor: money('ev'), realizado: money('er') || 0, moeda: val('em'), aud: money('ea'), status: val('es'), conta: val('eco'), metaId: val('emeta') || null, dataEstimada: false });
@@ -2082,6 +2150,7 @@ document.addEventListener('change', async e => {
     if (pacote.app === 'financas-madu-vini' && pacote.dados) return toast('Isto é um backup: use Backup › Restaurar');
     pacote.origem = pacote.origem || t.files[0].name; ui.prev = F.prepararImportacao(st, pacote); render();
   }
+  if (t.dataset && t.dataset.foto && t.files[0]) { const k = t.dataset.foto; try { const f = await fotoPequena(t.files[0]); salvarPerfis(p => { p[k].foto = f; }); toast('Foto salva'); } catch (err) { toast('Não deu para ler essa imagem'); } }
   if (t.id === 'rest' && t.files[0]) { ui.restore = await F.verificarBackup(await t.files[0].text()); render(); }
 });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
@@ -2095,7 +2164,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '9febb3716f'; window.FMV_VER_DATA = '16/12/2026 07:44';
+<script>window.FMV_VER = 'c7e09bf98c'; window.FMV_VER_DATA = '16/12/2026 07:49';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
