@@ -1,5 +1,5 @@
 // Finanças Madu & Vini — funciona offline. Não guarda dados financeiros: só os arquivos do app.
-const CACHE = 'fmv-7720f55c09';
+const CACHE = 'fmv-7720f5c3d191';
 const APP = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png', './config.js', './fb/firebase-app-compat.js', './fb/firebase-auth-compat.js', './fb/firebase-firestore-compat.js'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(APP)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('fmv-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
