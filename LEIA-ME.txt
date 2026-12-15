@@ -1,0 +1,17 @@
+Finanças Madu & Vini — versão instalável (fora do Claude)
+
+Arquivos: index.html, manifest.webmanifest, sw.js e os ícones .png.
+Não há nenhum dado financeiro nestes arquivos. Os lançamentos ficam só no aparelho de quem usa.
+
+Colocar no ar (GitHub Pages, grátis):
+1. github.com › New repository › nome financas-mv › Public › Create.
+2. Add file › Upload files › arraste TODOS os arquivos desta pasta › Commit changes.
+3. Settings › Pages › Branch: main, pasta / (root) › Save.
+4. Em 1–2 minutos: https://SEU-USUARIO.github.io/financas-mv/
+
+Instalar no iPhone: abra o link no Safari › Compartilhar › Adicionar à Tela de Início › Adicionar.
+Abra sempre pelo ícone: ele tem armazenamento separado do Safari.
+
+Trazer os dados do app do Claude:
+1. No app do Claude: Mais › Backup › Gerar backup (salve o arquivo ou copie o texto).
+2. No app instalado: Mais › Backup › Restaurar (escolha o arquivo ou cole o texto) › Conferir › Substituir.
