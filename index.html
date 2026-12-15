@@ -415,13 +415,13 @@ function pagarOc(st, ocId, p) {
   if (oc.valor === null && p.definirValor) { oc.valor = p.definirValor; oc.estimado = false; }
   const vinc = live(st.lanc).find(x => x.ocId === ocId && x.moeda === 'AUD' && (x.status === 'pendente' || x.status === 'parcial'));
   if (vinc && (!p.moeda || p.moeda === 'AUD')) { // a conta desta semana já foi lançada: marca esse lançamento como pago em vez de criar outro
-    vinc.realizado = (vinc.realizado || 0) + p.valor; vinc.status = vinc.realizado >= vinc.valor ? 'pago' : 'parcial'; if (p.fonteMetaId) vinc.fonteMetaId = p.fonteMetaId;
+    vinc.realizado = (vinc.realizado || 0) + p.valor; vinc.status = vinc.realizado >= vinc.valor ? 'pago' : 'parcial'; if (p.fonteMetaId) vinc.fonteMetaId = p.fonteMetaId; if (p.pagoPor !== undefined) vinc.pagoPor = p.pagoPor || null;
     vinc.hist.push({ em: p.data || todayISO(), acao: 'pago pela conta recorrente', valor: p.valor }); touch(vinc);
     oc.hist.push({ em: p.data || todayISO(), acao: 'pagamento', valor: p.valor, moeda: 'AUD', lanc: vinc.id }); oc.autoConfirmar = false; touch(oc); return vinc;
   }
   const l = addLanc(st, { tipo: 'despesa', data: p.data || todayISO(), categoria: c.categoria, descricao: c.nome + (p.obs ? ' · ' + p.obs : ''),
     pessoa: p.pessoa || c.responsavel || 'Casal', conta: p.conta || c.forma || '', moeda: p.moeda || 'AUD', valor: p.valor, realizado: p.valor,
-    status: 'pago', ocId, por: c.por || undefined, aud: p.aud === undefined ? null : p.aud, cambio: p.cambio || null, taxa: p.taxa || 0, fonteMetaId: p.fonteMetaId || null });
+    status: 'pago', ocId, por: c.por || undefined, pagoPor: p.pagoPor || null, aud: p.aud === undefined ? null : p.aud, cambio: p.cambio || null, taxa: p.taxa || 0, fonteMetaId: p.fonteMetaId || null });
   if (l.moeda !== 'AUD' && l.aud === null) l.flags.push('Pagamento em ' + l.moeda + ' sem cotação/valor em AUD');
   l.hist.push({ em: l.data, acao: 'pago' }); touch(l);
   oc.hist.push({ em: l.data, acao: 'pagamento', valor: p.valor, moeda: l.moeda, lanc: l.id }); oc.autoConfirmar = false; touch(oc); return l;
@@ -1235,8 +1235,10 @@ function perfilLocal() { try { const v = localStorage.getItem('fmv-perfil'); ret
 function perfilAtivo() { return perfilLogin() || perfilLocal(); }
 function avatar(k, cls) { const p = k ? perfis()[k] : null; const c = 'av ' + (cls || '') + (k === 'Vini' ? ' v' : k === 'Madu' ? ' m' : ' x');
   return p && p.foto ? `<img class="${c}" src="${esc(p.foto)}" alt="">` : `<span class="${c}" aria-hidden="true">${k ? esc((p ? p.nome : k).slice(0, 1).toUpperCase()) : '?'}</span>`; }
-function autorLinha(l) { const a = F.autoria(l); const outro = a.ultima && a.ultima.quem !== a.por ? ` · ${a.ultima.acao === 'pago' ? 'pago' : 'editado'} por ${esc(nomePerfil(a.ultima.quem))}` : '';
+function autorLinha(l) { const a = F.autoria(l); const ed = a.acoes.filter(x => x.acao === 'editado').pop(); const outro = (ed && ed.quem !== a.por ? ` · editado por ${esc(nomePerfil(ed.quem))}` : '') + (l.tipo !== 'receita' && l.pagoPor ? ` · pago por ${esc(nomePerfil(l.pagoPor))}` : '');
   return `<span class="por">${avatar(a.por, 'sm')}${a.por ? 'Lançado por ' + esc(nomePerfil(a.por)) : 'Sem autor'}${outro}</span>`; }
+// Pago por: padrão = os dois (conta conjunta); só muda quando saiu do dinheiro pessoal de alguém.
+function pagoPorSel(id, v) { const P = perfis(); return `<label>Pago por<select id="${id}">${opt([['', 'Os dois (conta conjunta)'], ['Madu', P.Madu.nome], ['Vini', P.Vini.nome]], v || '')}</select></label>`; }
 function escolherPerfilHTML() { const p = perfis();
   return `<div class="quem-box"><b>Quem está lançando neste aparelho?</b><div class="row">${['Madu', 'Vini'].map(k => `<button data-act="perfilAqui" data-v="${k}">${avatar(k, 'sm')} ${esc(p[k].nome)}</button>`).join('')}</div><p class="muted">Fica salvo só neste aparelho. Dá para trocar em Mais › Perfis.</p></div>`; }
 const opt = (arr, sel) => arr.map(v => Array.isArray(v) ? `<option value="${esc(v[0])}"${v[0] === sel ? ' selected' : ''}>${esc(v[1])}</option>` : `<option${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
@@ -1423,7 +1425,7 @@ function formGasto(l) {
   ${l.id ? '' : `<label>Repetir<select id="grep">${opt([['', 'Não repetir'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 14 dias'], ['mensal', 'Todo mês no mesmo dia'], ['trimestral', 'A cada 3 meses'], ['custom', 'Personalizado…']], '')}</select></label>
   <div id="grepc" class="row" hidden><label>A cada<input id="grn" inputmode="numeric" value="2"></label><label>Unidade<select id="gru">${opt([['d', 'dias'], ['s', 'semanas'], ['m', 'meses']], 's')}</select></label></div>
   <p class="muted" id="grepv"></p>`}
-  <div class="row"><label>Situação<select id="gs">${opt([['pago', 'Pago'], ['pendente', 'Pendente']], l.status || 'pago')}</select></label><label>Pago com reserva<select id="gres">${metaOpts(l.fonteMetaId || '', ['reserva', 'compra'])}</select></label></div>
+  <div class="row"><label>Situação<select id="gs">${opt([['pago', 'Pago'], ['pendente', 'Pendente']], l.status || 'pago')}</select></label>${pagoPorSel('gpp', l.pagoPor)}<label>Pago com reserva<select id="gres">${metaOpts(l.fonteMetaId || '', ['reserva', 'compra'])}</select></label></div>
   <button class="pri" data-act="salvarGasto">Salvar gasto</button>`;
 }
 
@@ -1497,7 +1499,7 @@ function ocSheet(id) {
   <div class="row"><button data-act="ocValSo" data-id="${esc(o.id)}">Só esta semana</button><button data-act="ocValProx" data-id="${esc(o.id)}">Esta semana e as próximas</button></div>
   <h4>Registrar pagamento</h4><div class="row"><label>Valor<input id="pv" inputmode="decimal" value="${o.valor !== null ? esc((F.restanteOc(st, o, hoje) / 100).toFixed(2).replace('.', ',')) : ''}"></label><label>Data${dateIn('pd')}</label><label>Conta<select id="pc">${opt([''].concat(st.settings.contas), c.forma || '')}</select></label></div>
   <div class="row"><label>Moeda<select id="pm">${opt(['AUD', 'BRL'], c.moeda)}</select></label><label>Se BRL: pago em AUD<input id="paud" inputmode="decimal"></label><label>Câmbio<input id="pcam" inputmode="decimal"></label><label>Taxa AUD<input id="ptx" inputmode="decimal"></label></div>
-  <label>Pago com reserva<select id="pres">${metaOpts('', ['reserva', 'compra'])}</select></label>
+  <div class="row">${pagoPorSel('ppp', '')}<label>Pago com reserva<select id="pres">${metaOpts('', ['reserva', 'compra'])}</select></label></div>
   <div class="row"><button class="pri" data-act="pagarOc" data-id="${esc(o.id)}">${s === 'debito-a-confirmar' ? 'Confirmar débito' : 'Pagar'}</button></div>
   <h4>Reagendar</h4><div class="row"><label>Nova data${dateIn('rd', F.addDays(o.venc, 7))}</label><label>Motivo<input id="rm"></label><button data-act="reag" data-id="${esc(o.id)}">Reagendar</button></div>
   ${pags.length ? `<h4>Pagamentos</h4>${linhasLanc(pags)}` : ''}${o.hist.length ? `<h4>Histórico</h4><ul>${o.hist.map(h => `<li>${esc(h.em)} · ${esc(h.acao)} ${h.valor !== undefined ? A(h.valor, h.moeda) : ''} ${h.de ? esc(F.fmtBR(h.de)) + ' → ' + esc(F.fmtBR(h.para)) : ''}</li>`).join('')}</ul>` : ''}
@@ -1659,7 +1661,7 @@ function editSheet(id) {
   <div class="row"><label>Categoria<input id="ec" list="dlcat" value="${esc(l.categoria)}"></label><datalist id="dlcat">${st.settings.catDespesa.concat(st.settings.catReceita).map(x => `<option value="${esc(x)}">`).join('')}</datalist><label>Cliente/fornecedor<input id="ecl" value="${esc(l.cliente)}"></label></div>
   <label>Descrição<input id="eds" value="${esc(l.descricao)}"></label>
   <div class="row"><label>Valor<input id="ev" inputmode="decimal" value="${c(l.valor)}"></label><label>Realizado<input id="er" inputmode="decimal" value="${c(l.realizado)}"></label><label>Moeda<select id="em">${opt(['AUD', 'BRL'], l.moeda)}</select></label><label>Em AUD (se BRL)<input id="ea" inputmode="decimal" value="${c(l.aud)}"></label></div>
-  <div class="row"><label>Status<select id="es">${opt(['recebida', 'esperada', 'parcial', 'pago', 'pendente', 'cancelado'], l.status)}</select></label><label>Conta<select id="eco">${opt([''].concat(st.settings.contas), l.conta)}</select></label><label>Meta<select id="emeta">${metaOpts(l.metaId)}</select></label></div>
+  <div class="row"><label>Status<select id="es">${opt(['recebida', 'esperada', 'parcial', 'pago', 'pendente', 'cancelado'], l.status)}</select></label><label>Conta<select id="eco">${opt([''].concat(st.settings.contas), l.conta)}</select></label><label>Meta<select id="emeta">${metaOpts(l.metaId)}</select></label>${l.tipo !== 'receita' ? pagoPorSel('epp', l.pagoPor) : ''}</div>
   ${(() => { const mf = F.foraDoSaldo(st, l); const m2 = !mf && l.somarNoSaldo ? F.byId(st.meta, l.metaId || l.fonteMetaId) : null;
     return mf ? `<p class="warnline">Este aporte não entrou no saldo por causa da data de referência: ele é de ${brDate(l.data)} e o saldo inicial da ${esc(mf.nome)} vale a partir de ${brDate(mf.dataRef)}, então o app considera que esse dinheiro já está dentro do saldo inicial.</p>
      <label class="ck"><input type="checkbox" id="esom"> Somar no saldo mesmo assim (mantém a data real). Use se este valor NÃO estava incluído no saldo inicial.</label>`
@@ -1988,7 +1990,7 @@ const act = {
   salvarGasto: () => {
     const v = money('gv'); if (!v) return toast('Informe o valor'); const moeda = val('gm');
     const l = F.addLanc(st, { tipo: 'despesa', data: val('gd') || hoje, categoria: val('gc'), pessoa: 'Casal', conta: val('gconta'), descricao: val('gdesc'), moeda, valor: v, status: val('gs'),
-      realizado: val('gs') === 'pago' ? v : 0, fonteMetaId: val('gres') || null, aud: moeda !== 'AUD' ? money('gaud') : null, cambio: moeda !== 'AUD' && val('gcam') ? parseFloat(val('gcam').replace(',', '.')) : null, taxa: money('gtx') || 0 });
+      realizado: val('gs') === 'pago' ? v : 0, pagoPor: val('gpp') || null, fonteMetaId: val('gres') || null, aud: moeda !== 'AUD' ? money('gaud') : null, cambio: moeda !== 'AUD' && val('gcam') ? parseFloat(val('gcam').replace(',', '.')) : null, taxa: money('gtx') || 0 });
     if (moeda !== 'AUD' && l.aud === null) { if (l.cambio) l.aud = Math.round(v / l.cambio) + (l.taxa || 0); else l.flags.push('Em ' + moeda + ' sem cotação: fora dos totais em AUD'); }
     const fr = document.getElementById('grep') ? freqDoForm() : '';
     if (fr) { const r = F.repetirLanc(st, l.id, { nome: l.descricao || l.categoria, valor: v, inicio: l.data, frequencia: fr, hoje }); save(); return toast('Conta salva: repete ' + F.rotuloFreq(fr)); }
@@ -2006,7 +2008,7 @@ const act = {
   pagarOc: e => {
     const v = money('pv'); if (!v) return toast('Informe o valor'); const m = val('pm');
     const aud = m !== 'AUD' ? money('paud') : undefined; const cam = val('pcam') ? parseFloat(val('pcam').replace(',', '.')) : null;
-    F.pagarOc(st, e.dataset.id, { valor: v, data: val('pd'), conta: val('pc'), moeda: m, aud: aud === undefined ? undefined : (aud !== null ? aud : (cam ? Math.round(v / cam) + (money('ptx') || 0) : null)), cambio: cam, taxa: money('ptx') || 0, fonteMetaId: val('pres') || null });
+    F.pagarOc(st, e.dataset.id, { valor: v, data: val('pd'), conta: val('pc'), moeda: m, aud: aud === undefined ? undefined : (aud !== null ? aud : (cam ? Math.round(v / cam) + (money('ptx') || 0) : null)), cambio: cam, taxa: money('ptx') || 0, fonteMetaId: val('pres') || null, pagoPor: val('ppp') || null });
     save(); sheet(ocSheet(e.dataset.id)); toast('Pagamento registrado');
   },
   reag: e => { F.reagendarOc(st, e.dataset.id, val('rd'), val('rm')); save(); closeSheet(); toast('Reagendada'); },
@@ -2062,6 +2064,7 @@ const act = {
   editar: e => sheet(editSheet(e.dataset.id)),
   salvarEdit: e => { const l = F.byId(st.lanc, e.dataset.id); const valorAntes = l.valor;
     Object.assign(l, { tipo: val('et'), data: val('ed'), pessoa: val('et') === 'receita' ? (val('ep') || l.pessoa) : 'Casal', categoria: val('ec'), cliente: val('ecl'), descricao: val('eds'), valor: money('ev'), realizado: money('er') || 0, moeda: val('em'), aud: money('ea'), status: val('es'), conta: val('eco'), metaId: val('emeta') || null, dataEstimada: false });
+    if ($('#epp')) { const pp = val('epp') || null; if (pp !== (l.pagoPor || null)) l.hist.push({ em: hoje, acao: 'pago por: ' + (pp ? nomePerfil(pp) : 'os dois') }); l.pagoPor = pp; }
     if ($('#esom')) { const on = $('#esom').checked; if (on !== !!l.somarNoSaldo) l.hist.push({ em: hoje, acao: on ? 'marcado para somar no saldo' : 'desmarcado: não soma no saldo' }); l.somarNoSaldo = on; }
     if ($('#eok').checked) { l.hist.push({ em: hoje, acao: 'conferido: ' + (l.flags || []).join('; ') }); l.flags = []; } else l.hist.push({ em: hoje, acao: 'editado' });
     F.touch(l);
@@ -2164,7 +2167,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'c7e09bf98c'; window.FMV_VER_DATA = '16/12/2026 07:49';
+<script>window.FMV_VER = '1c4ac5460e'; window.FMV_VER_DATA = '16/12/2026 07:53';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
