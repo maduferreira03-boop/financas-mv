@@ -95,6 +95,14 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .rs-box small{color:#cfd7f5;font-size:13px}
 .rs-acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}.rs-acts .btn{min-height:44px}.rs-ghost{background:transparent!important;color:#fff!important;border:1.5px solid rgba(200,215,255,.6)!important}
 @media(max-width:600px){.rs-grid{grid-template-columns:1fr}.rs-acts .btn{flex:1 1 100%}}
+.gd-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.gd-top h2,.gd-top h3{margin:0}
+.dots{background:rgba(255,255,255,.12);border:0;color:inherit;font-weight:800;letter-spacing:1px;min-width:44px;min-height:36px;border-radius:10px;cursor:pointer}.card .dots{background:var(--bg3);color:var(--ink)}
+.gd .big{margin-top:6px}.gd-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.gd-2>div{background:rgba(255,255,255,.08);border-radius:12px;padding:8px 10px}.gd-2 span{display:block;font-size:13px;opacity:.85}.gd-2 b{font:800 18px/1.3 "Red Hat Display",sans-serif}
+.gd-acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.gd-acts button{min-height:44px;width:100%}.gd-ghost{background:transparent!important;color:#fff!important;border:1.5px solid rgba(200,215,255,.6)!important}
+.gd-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}.gd-row:last-child{border-bottom:0}
+.gd-name{display:block!important;width:100%;background:none!important;border:0!important;padding:0!important;box-shadow:none!important;min-height:0!important;text-align:start;color:inherit;font:inherit;cursor:pointer;min-width:0}.gd-name b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gd-name small{display:block;color:var(--mut);font-weight:400;white-space:normal}.gd-val{white-space:nowrap}
+.card .linkbtn,#sheet .linkbtn{color:var(--acc);padding:6px 0;min-height:36px}
+.menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -514,6 +522,26 @@ function saldoMeta(st, m, ate) {
   const confirmado = ini.conta + ini.cash + ap;
   return { aportes: ap, usos: uso, saldo: confirmado - uso, confirmado, semCotacao: semCot, hist, fora, conta, cash, inicial: ini.conta + ini.cash };
 }
+// Corrigir saldo de uma reserva: "temos X na conta e Y em cash nesta data". Vira o novo ponto de partida:
+// registros anteriores a essa data ficam arquivados (não somam); os da data em diante somam. Guarda o estado anterior
+// para poder desfazer. Zerar = corrigir para 0 + 0.
+function corrigirSaldo(st, metaId, p) {
+  const m = byId(st.meta, metaId); if (!m) return null; const data = p.data || todayISO();
+  const ant = { inicialConta: m.inicialConta ?? null, inicialCash: m.inicialCash ?? null, saldoInicial: m.saldoInicial || 0, dataRef: m.dataRef || null };
+  const antes = saldoMeta(st, m).saldo;
+  m.ajustes = (m.ajustes || []).concat([{ id: uid('AJ'), em: todayISO(), data, conta: p.conta || 0, cash: p.cash || 0, antes, ant }]);
+  m.inicialConta = p.conta || 0; m.inicialCash = p.cash || 0; m.saldoInicial = m.inicialConta + m.inicialCash; m.dataRef = data;
+  m.hist.push({ em: todayISO(), acao: 'saldo corrigido para ' + fmt(m.saldoInicial) + ' em ' + fmtBR(data) }); touch(m); return m;
+}
+function desfazerAjuste(st, metaId) {
+  const m = byId(st.meta, metaId); if (!m || !(m.ajustes || []).length) return null;
+  const a = m.ajustes[m.ajustes.length - 1]; m.ajustes = m.ajustes.slice(0, -1);
+  m.inicialConta = a.ant.inicialConta; m.inicialCash = a.ant.inicialCash; m.saldoInicial = a.ant.saldoInicial; m.dataRef = a.ant.dataRef;
+  m.hist.push({ em: todayISO(), acao: 'ajuste de saldo de ' + fmtBR(a.data) + ' desfeito' }); touch(m); return m;
+}
+function renomearMeta(st, metaId, nome) { const m = byId(st.meta, metaId); if (!m || !String(nome || '').trim()) return null; m.hist.push({ em: todayISO(), acao: 'renomeada de ' + m.nome }); m.nome = String(nome).trim(); touch(m); return m; }
+// Excluir reserva/meta: some das telas; os lançamentos dela ficam (histórico financeiro preservado).
+function excluirMeta(st, metaId) { const m = byId(st.meta, metaId); if (!m) return null; m.del = true; m.hist.push({ em: todayISO(), acao: 'excluída' }); touch(m); return m; }
 // Se o lançamento ficou fora do saldo de uma reserva por causa da data de referência, devolve essa reserva.
 function foraDoSaldo(st, l) {
   if (!l || l.somarNoSaldo) return null;
@@ -911,7 +939,7 @@ function demo(st, hoje) {
 
 const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
-  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
+  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
   exportarCSV, lerCSV, CSV_COLS, gerarBackup, verificarBackup, sha256, exportarICS, demo, fingerprint, gastoCategoria, hashStr, contagem };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMV = api;
@@ -1175,7 +1203,7 @@ function inicio() {
    <h3>Próximas ${esc(p.H.rotulo)}</h3>${vencLista(p.proximas) || '<p class="muted">Nada vence nesse período.</p>'}
    ${p.parcelas.length ? '<h3>Parcelas no período</h3>' + p.parcelas.map(x => `<div class="li"><span>${esc(x.plano.nome)} ${x.pa.n}/${x.plano.parcelas.length} · ${brDate(x.pa.venc)}</span><b>${A(x.pa.restante)}</b><button class="sm" data-act="pagarParcela" data-id="${esc(x.plano.id)}" data-n="${x.pa.n}">Pagar</button></div>`).join('') : ''}
    <div class="kv tot"><span>Total de compromissos</span><b>${A(p.totVenc)}</b></div></section>
-  ${(() => { const g = F.byId(st.meta, 'reserva-geral'); if (!g) return ''; const s = F.saldoMeta(st, g); return `<section class="card"><h3>Reserva Geral</h3><div class="kv"><span>Saldo</span><b>${A(s.saldo)}</b></div><div class="kv"><span>Conta · cash</span><b>${A(s.conta)} · ${A(s.cash)}</b></div><a class="btn" href="#guardado">Dinheiro guardado</a></section>`; })()}
+  ${(() => { const g = reservaGeral(); if (!g) return ''; const s = F.saldoMeta(st, g); return `<section class="card"><h3>Reserva Geral</h3><div class="kv"><span>Saldo</span><b>${A(s.saldo)}</b></div><div class="kv"><span>Conta · cash</span><b>${A(s.conta)} · ${A(s.cash)}</b></div><a class="btn" href="#guardado">Dinheiro guardado</a></section>`; })()}
   <section class="card"><h3>Dinheiro separado</h3><div class="kv"><span>Em reservas e metas</span><b>${A(p.separado)}</b></div>
    <div class="kv"><span>Aporte previsto (${p.semanasH} sem.)</span><b>${A(p.aportePrev)}</b></div>
    ${p.metasAtivas.map(x => `<div class="li"><span>${esc(x.m.nome)}</span><b>${A(x.sg)}/sem</b></div>`).join('')}<a class="btn" href="#metas">Metas e reservas</a></section>
@@ -1699,20 +1727,55 @@ function cotacao() {
    <div class="row"><label>AU$ 1 = R$<input id="cotv" inputmode="decimal" value="${c && c.modo === 'manual' ? esc(String(c.valor).replace('.', ',')) : ''}"></label><label>Data${dateIn('cotd', c && c.modo === 'manual' ? c.data : hoje)}</label></div>
    <button data-act="salvarCotacao">Salvar taxa manual</button></section>`;
 }
+function reservaGeral() { const R = F.live(st.meta).filter(m => m.tipo === 'reserva'); const g = F.byId(st.meta, 'reserva-geral'); return g && !g.del ? g : R[0] || null; }
+// histórico de uma reserva: registros a partir do último ajuste + ajustes de saldo; anteriores ficam arquivados
+function histReserva(m, todos) {
+  const s = F.saldoMeta(st, m); const fora = new Set(s.fora);
+  const L = s.hist.filter(l => todos || !fora.has(l.id) || l.somarNoSaldo).map(l => ({ data: l.data, l }));
+  const aj = (m.ajustes || []).map((a, i, arr) => ({ data: a.data, aj: a, ultimo: i === arr.length - 1 }));
+  const vis = (todos ? aj : aj.filter(x => x.ultimo));
+  return { itens: L.concat(vis).sort((x, y) => x.data < y.data ? 1 : x.data > y.data ? -1 : (x.aj ? 1 : -1)), arquivados: s.hist.filter(l => fora.has(l.id) && !l.somarNoSaldo).length + aj.length - vis.length };
+}
+function linhasHistReserva(m, todos) {
+  const h = histReserva(m, todos);
+  const rows = h.itens.map(x => x.aj
+    ? `<div class="li lanc" data-act="verAjuste" data-id="${esc(m.id)}" data-aj="${esc(x.aj.id)}"><span><small>${esc(dia(x.aj.data))} · ajuste de saldo${x.ultimo ? '' : ' · substituído'}</small>Saldo corrigido <small>conta ${esc(F.fmt(x.aj.conta))} · cash ${esc(F.fmt(x.aj.cash))}</small></span><b>= ${A(x.aj.conta + x.aj.cash)}</b></div>`
+    : linhasLanc([x.l])).join('');
+  return (rows || '<p class="muted">Nenhuma movimentação ainda.</p>')
+    + (h.arquivados ? `<button class="linkbtn" data-act="verArquivados" data-id="${esc(m.id)}">${ui.arq === m.id ? 'Esconder' : 'Ver'} ${h.arquivados} registro(s) arquivado(s)</button>` : '');
+}
 function guardado() {
-  const R = F.live(st.meta).filter(m => m.tipo === 'reserva'); const g = F.byId(st.meta, 'reserva-geral') || R[0];
-  const c = v => v === null || v === undefined ? '' : esc((v / 100).toFixed(2).replace('.', ','));
-  const sg = g ? F.saldoMeta(st, g) : null; const ini = g ? F.inicialMeta(g) : { conta: 0, cash: 0 }; 
-  return `${g ? `<section class="hero"><h2>${esc(g.nome)}</h2><div class="big">${A(sg.saldo)}</div>${blocoBRL(sg.saldo)}
-   <div class="grid3"><div><span>Na conta</span><b>${A(sg.conta)}</b></div><div><span>Em cash</span><b>${A(sg.cash)}</b></div><div><span>Saldo inicial${g.dataRef ? ' em ' + esc(F.fmtBR(g.dataRef)) : ''}</span><b>${A(sg.inicial)}</b></div></div>
-   <div class="row"><button class="pri" data-act="guardar" data-id="${esc(g.id)}">Registrar dinheiro guardado</button></div></section>` : ''}
-  <section class="card"><h3>Saldo inicial da Reserva Geral</h3><p class="muted">Conta + cash = saldo inicial. Somam no saldo os registros <b>da data de referência em diante</b> (inclusive os do próprio dia). Os anteriores aparecem no histórico com a etiqueta “fora do saldo”, porque o app considera que já estão dentro do saldo inicial. Se algum não estava, abra o registro e marque “Somar no saldo mesmo assim”.</p>
-   <div class="row"><label>Data de referência<input id="rgd" type="date" value="${esc(g && g.dataRef || '')}"></label><label>Guardado na conta (AUD)<input id="rgc" inputmode="decimal" value="${c(g && (g.inicialConta ?? ini.conta))}"></label><label>Guardado em cash (AUD)<input id="rgx" inputmode="decimal" value="${c(g && (g.inicialCash ?? ini.cash))}"></label></div>
-   ${g && g.origem === 'pdf2026' && !g.dataRef ? '<p class="warnline">O saldo inicial atual veio do “saldo retroativo” de janeiro/2026 da planilha e ainda não foi confirmado. Sem data de referência, todos os aportes de 2026 somam em cima dele.</p>' : ''}
-   <button class="pri" data-act="salvarInicial" data-id="${esc(g ? g.id : '')}">Salvar saldo inicial</button></section>
-
-  <section class="card"><h3>Todas as reservas</h3>${R.map(m => { const s = F.saldoMeta(st, m); return `<div class="li"><span><b>${esc(m.nome)}</b><small>conta ${esc(F.fmt(s.conta))} · cash ${esc(F.fmt(s.cash))}</small></span><b>${A(s.saldo)}</b><button class="sm" data-act="guardar" data-id="${esc(m.id)}">Registrar</button><button class="sm" data-act="histMeta" data-id="${esc(m.id)}">Histórico</button></div>`; }).join('')}</section>
-  ${g ? `<section class="card"><h3>Histórico da ${esc(g.nome)}</h3>${sg.fora.length ? `<p class="warnline">${sg.fora.length} registro(s) anteriores a ${brDate(g.dataRef)} estão fora do saldo (marcados abaixo).</p>` : ''}${linhasLanc(sg.hist.slice().sort((a, b) => a.data < b.data ? 1 : -1).slice(0, 60)) || '<p class="muted">Nenhum registro.</p>'}<p class="muted">Toque num registro para corrigir ou excluir; o saldo recalcula.</p></section>` : ''}`;
+  const g = reservaGeral(); const R = F.live(st.meta).filter(m => m.tipo === 'reserva' && (!g || m.id !== g.id));
+  const sg = g ? F.saldoMeta(st, g) : null;
+  const mais = m => `<button class="dots" data-act="menuRes" data-id="${esc(m.id)}" aria-label="Opções de ${esc(m.nome)}">•••</button>`;
+  return `${g ? `<section class="hero gd"><div class="gd-top"><h2>${esc(g.nome)}</h2>${mais(g)}</div><div class="big">${A(sg.saldo)}</div>${blocoBRL(sg.saldo)}
+   <div class="gd-2"><div><span>Na conta</span><b>${A(sg.conta)}</b></div><div><span>Em cash</span><b>${A(sg.cash)}</b></div></div>
+   <div class="gd-acts"><button class="pri" data-act="guardarOp" data-id="${esc(g.id)}" data-v="guardar">+ Depositar</button><button class="gd-ghost" data-act="guardarOp" data-id="${esc(g.id)}" data-v="retirar">− Retirar</button></div></section>` : ''}
+  <section class="card"><div class="gd-top"><h3>Outras reservas</h3><button class="sm" data-act="novaReserva">+ Nova</button></div>
+   ${R.map(m => { const s = F.saldoMeta(st, m); return `<div class="gd-row"><button class="gd-name" data-act="histMeta" data-id="${esc(m.id)}"><b>${esc(m.nome)}</b><small>conta ${esc(F.fmt(s.conta))} · cash ${esc(F.fmt(s.cash))}</small></button><b class="gd-val">${A(s.saldo)}</b>${mais(m)}</div>`; }).join('') || '<p class="muted">Nenhuma outra reserva.</p>'}</section>
+  ${g ? `<section class="card"><h3>Movimentações · ${esc(g.nome)}</h3>${linhasHistReserva(g, ui.arq === g.id)}</section>` : ''}`;
+}
+function histResSheet(m) { const s = F.saldoMeta(st, m);
+  return `<div data-hres="1"><div class="gd-top"><h3>${esc(m.nome)}</h3><button class="dots" data-act="menuRes" data-id="${esc(m.id)}" aria-label="Opções">•••</button></div><div class="kv"><span>Saldo</span><b>${A(s.saldo)}</b></div><div class="kv"><span>Conta · cash</span><b>${A(s.conta)} · ${A(s.cash)}</b></div>
+  <div class="gd-acts"><button class="pri" data-act="guardarOp" data-id="${esc(m.id)}" data-v="guardar">+ Depositar</button><button data-act="guardarOp" data-id="${esc(m.id)}" data-v="retirar">− Retirar</button></div>
+  <h4>Movimentações</h4>${linhasHistReserva(m, ui.arq === m.id)}<p class="muted">Toque num registro para editar ou excluir.</p><button data-act="fechar">Fechar</button></div>`; }
+function confirma(e, msg) { if (e.dataset.ok === '1') return true; e.dataset.ok = '1'; e.dataset.txt = e.textContent; e.textContent = msg; e.classList.add('danger'); setTimeout(() => { if (e.isConnected) { e.dataset.ok = ''; e.textContent = e.dataset.txt; } }, 5000); return false; }
+function menuReserva(m) {
+  const s = F.saldoMeta(st, m);
+  return `<h3>${esc(m.nome)}</h3><p class="muted">Saldo ${A(s.saldo)} · conta ${A(s.conta)} · cash ${A(s.cash)}</p>
+  <div class="menu-l"><button data-act="resNome" data-id="${esc(m.id)}">Editar nome</button><button data-act="resSaldo" data-id="${esc(m.id)}">Ajustar saldo (conta + cash)</button><button class="danger" data-act="resExcluir" data-id="${esc(m.id)}">Excluir reserva</button></div>
+  <button data-act="fechar">Fechar</button>`;
+}
+function formSaldoRes(m, zerar) {
+  const s = F.saldoMeta(st, m); const c = v => esc((v / 100).toFixed(2).replace('.', ','));
+  const ult = (m.ajustes || []).slice(-1)[0];
+  return `<h3>Ajustar saldo: ${esc(m.nome)}</h3>
+  <p class="muted">Informe quanto vocês têm de verdade nesta data. Depósitos e retiradas a partir dela somam em cima; os registros anteriores ficam arquivados (não somam, não são apagados).</p>
+  <div class="row"><label>Na conta (AUD)<input id="rsc" inputmode="decimal" value="${zerar ? '0,00' : c(s.conta)}"></label><label>Em cash (AUD)<input id="rsx" inputmode="decimal" value="${zerar ? '0,00' : c(s.cash)}"></label></div><button class="linkbtn" data-act="resZeraCampos">Zerar (A$ 0 na conta e no cash)</button>
+  <label>Data do saldo${dateIn('rsd', hoje)}</label>
+  <p class="muted">Saldo que o app mostra hoje: ${A(s.saldo)}.</p>
+  <div class="row"><button class="pri" data-act="resSaldoOk" data-id="${esc(m.id)}">Salvar saldo</button><button data-act="fechar">Cancelar</button></div>
+  ${ult ? `<p class="muted">Último ajuste: ${A(ult.conta + ult.cash)} em ${brDate(ult.data)}. <button class="linkbtn" data-act="resDesfazer" data-id="${esc(m.id)}">Desfazer esse ajuste</button></p>` : ''}`;
 }
 
 /* ---------- ações ---------- */
@@ -1727,6 +1790,20 @@ const act = {
   novaDespesa: () => sheet(formDespesa(dataNaSemana())),
   novaConta: () => { ui.novaData = dataNaSemana(); sheet(compForm(null)); ui.novaData = null; },
   guardar: e => sheet(formGuardar(ui.semN ? dataNaSemana() : hoje, e.dataset.id)),
+  guardarOp: e => { sheet(formGuardar(hoje, e.dataset.id)); const o = document.getElementById('gop'); if (o) o.value = e.dataset.v; },
+  menuRes: e => sheet(menuReserva(F.byId(st.meta, e.dataset.id))),
+  novaReserva: () => { sheet(metaForm({ nome: '', tipo: 'reserva', responsaveis: 'Casal', prioridade: 2, alvo: null, moeda: 'AUD', prazo: '', semanal: null, saldoInicial: 0 })); },
+  resNome: e => { const m = F.byId(st.meta, e.dataset.id); sheet(`<h3>Editar nome</h3><label>Nome da reserva<input id="rsn" value="${esc(m.nome)}"></label><div class="row"><button class="pri" data-act="resNomeOk" data-id="${esc(m.id)}">Salvar</button><button data-act="fechar">Cancelar</button></div>`); },
+  resNomeOk: e => { if (!F.renomearMeta(st, e.dataset.id, val('rsn'))) return toast('Informe o nome'); closeSheet(); save(); toast('Nome salvo'); },
+  resSaldo: e => sheet(formSaldoRes(F.byId(st.meta, e.dataset.id), false)),
+  resZeraCampos: () => { for (const id of ['rsc', 'rsx']) document.getElementById(id).value = '0,00'; },
+  resSaldoOk: e => { const ct = money('rsc') || 0, cs = money('rsx') || 0; F.corrigirSaldo(st, e.dataset.id, { conta: ct, cash: cs, data: val('rsd') || hoje }); closeSheet(); save(); toast('Saldo ajustado: ' + F.fmt(ct + cs)); },
+  resDesfazer: e => { if (!confirma(e, 'Toque de novo para desfazer')) return; F.desfazerAjuste(st, e.dataset.id); closeSheet(); save(); toast('Ajuste desfeito'); },
+  resExcluir: e => { const m = F.byId(st.meta, e.dataset.id); if (!confirma(e, 'Toque de novo para excluir “' + m.nome + '”')) return; F.excluirMeta(st, m.id); closeSheet(); save(); toast('Reserva excluída (registros mantidos no histórico)'); },
+  verAjuste: e => { const m = F.byId(st.meta, e.dataset.id); const a = (m.ajustes || []).find(x => x.id === e.dataset.aj); const ult = m.ajustes[m.ajustes.length - 1] === a;
+    sheet(`<h3>Ajuste de saldo</h3><p>${esc(m.nome)} · ${brDate(a.data)}</p><div class="kv"><span>Na conta</span><b>${A(a.conta)}</b></div><div class="kv"><span>Em cash</span><b>${A(a.cash)}</b></div><div class="kv"><span>Antes do ajuste o app mostrava</span><b>${A(a.antes || 0)}</b></div>
+    ${ult ? `<div class="row"><button class="pri" data-act="resSaldo" data-id="${esc(m.id)}">Ajustar de novo</button><button class="danger" data-act="resDesfazer" data-id="${esc(m.id)}">Excluir ajuste</button><button data-act="fechar">Fechar</button></div><p class="muted">Excluir o ajuste volta o saldo para como estava antes dele.</p>` : '<p class="muted">Este ajuste foi substituído por um mais recente.</p><button data-act="fechar">Fechar</button>'}`); },
+  verArquivados: e => { ui.arq = ui.arq === e.dataset.id ? null : e.dataset.id; const sh = $('#sheet .in [data-hres]'); if (sh) sheet(histResSheet(F.byId(st.meta, e.dataset.id))); render(); },
   salvarReceita: () => { const v = money('nrv'); if (!v) return toast('Informe o valor'); const s = val('nrs');
     F.addLanc(st, { tipo: 'receita', data: val('nrd'), pessoa: val('nrp'), categoria: val('nrc'), cliente: val('nrcl'), valor: v, status: s, realizado: s === 'recebida' ? v : (s === 'parcial' ? (money('nrparte') || 0) : 0) }); closeSheet(); save(); toast('Receita salva'); },
   salvarDespesa: () => { const v = money('ndv'); if (!v) return toast('Informe o valor'); const s = val('nds');
@@ -1815,7 +1892,7 @@ const act = {
   aportar: e => { const m = F.byId(st.meta, e.dataset.id); sheet(`<h3>${m.tipo === 'divida' ? 'Pagamento' : 'Aporte'}: ${esc(m.nome)}</h3><div class="row"><label>Valor<input id="av" inputmode="decimal" value="${esc(((F.sugestaoSemanal(st, m, hoje) || 0) / 100).toFixed(2).replace('.', ','))}"></label><label>Data${dateIn('ad')}</label></div><div class="row"><label>Quem<select id="aq">${opt(PESSOAS, 'Casal')}</select></label><label>Conta<select id="ac">${opt([''].concat(st.settings.contas), '')}</select></label></div><button class="pri" data-act="confAporte" data-id="${esc(m.id)}">Registrar</button> <button data-act="fechar">Fechar</button>`); },
   confAporte: e => { const v = money('av'); if (!v) return toast('Informe o valor'); F.aportar(st, e.dataset.id, v, { data: val('ad'), pessoa: val('aq'), conta: val('ac') }); closeSheet(); save(); },
   aporteRapido: e => { const v = money('ap-' + e.dataset.id); if (!v) return; F.aportar(st, e.dataset.id, v, { data: hoje, pessoa: val('apq-' + e.dataset.id) }); save(); toast('Aporte registrado'); },
-  histMeta: e => { const m = F.byId(st.meta, e.dataset.id); const s = F.saldoMeta(st, m); sheet(`<h3>Histórico: ${esc(m.nome)}</h3>${m.saldoInicial ? `<p>Saldo inicial ${A(m.saldoInicial)}</p>` : ''}${linhasLanc(s.hist.sort((a, b) => a.data < b.data ? 1 : -1))}<button data-act="fechar">Fechar</button>`); },
+  histMeta: e => { const m0 = F.byId(st.meta, e.dataset.id); if (m0.tipo === 'reserva') return sheet(histResSheet(m0)); const m = m0; const s = F.saldoMeta(st, m); sheet(`<h3>Histórico: ${esc(m.nome)}</h3>${m.saldoInicial ? `<p>Saldo inicial ${A(m.saldoInicial)}</p>` : ''}${linhasLanc(s.hist.sort((a, b) => a.data < b.data ? 1 : -1))}<button data-act="fechar">Fechar</button>`); },
   salvarPlano: () => { const t = money('qt'); if (!t || !val('qn')) return toast('Informe o que foi comprado e o total'); F.compraParcelada(st, { nome: val('qn'), provedor: val('qp'), pessoa: val('qr'), categoria: val('qc'), total: t, n: +val('qx') || 4, freqDias: +val('qf') || 14, primeira: val('qd'), data: hoje }); save(); toast('Plano criado'); },
   pagarParcela: e => { F.pagarParcela(st, e.dataset.id, +e.dataset.n, undefined, hoje); save(); toast('Parcela paga'); },
   passo: e => { ui.passo = +e.dataset.v; render(); },
@@ -1861,7 +1938,7 @@ const act = {
   quitar: e => { const m = F.byId(st.meta, e.dataset.id); const p = F.progressoMeta(st, m);
     sheet(`<h3>Marcar como quitada: ${esc(m.nome)}</h3><p>Pagamentos lançados: <b>${A(m.tipo === 'reserva' ? p.s.saldo : p.s.confirmado, m.moeda)}</b> de ${A(m.alvo, m.moeda)}. Falta ${A(p.falta, m.moeda)}.</p><p class="muted">O app registra essa diferença como “quitada sem lançamento”, fora do caixa: não mexe no saldo das contas, nos gastos nem no guardado. Ela aparece no histórico da meta e pode ser excluída depois.</p><label>Data da quitação<input id="qd" type="date" value="${esc(F.ultimoPagamentoMeta(st, m) || hoje)}"></label><div class="row"><button class="pri" data-act="quitarOk" data-id="${esc(m.id)}">Marcar como quitada</button><button data-act="fechar">Cancelar</button></div>`); },
   quitarOk: e => { const d = document.getElementById('qd').value || hoje; if (F.quitarMeta(st, e.dataset.id, d)) { closeSheet(); save(); toast('Meta quitada: foi para Concluídas'); } },
-  excluir: e => { const l = F.byId(st.lanc, e.dataset.id); l.del = true; l.hist.push({ em: hoje, acao: 'excluído' }); F.touch(l); closeSheet(); save(); toast('Excluído'); },
+  excluir: e => { if (!confirma(e, 'Toque de novo para excluir')) return; const l = F.byId(st.lanc, e.dataset.id); l.del = true; l.hist.push({ em: hoje, acao: 'excluído' }); F.touch(l); closeSheet(); save(); toast('Excluído'); },
   confirmarImport: () => { const r = F.aplicarImportacao(st, ui.prev, { incluirDuplicatas: $('#incdup') && $('#incdup').checked }); ui.prev = null; save(); toast(r.importados + ' lançamentos, ' + r.metas + ' metas e ' + r.comps + ' contas propostas importados'); },
   cancelarImport: () => { ui.prev = null; render(); },
   demo: () => { F.demo(st, hoje); save(); toast('Exemplo carregado'); },
@@ -1928,7 +2005,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'ddf8a05b47'; window.FMV_VER_DATA = '15/12/2026 20:47';
+<script>window.FMV_VER = 'cdfe1baff9'; window.FMV_VER_DATA = '15/12/2026 21:00';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
