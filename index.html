@@ -88,7 +88,7 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .rs-volta{margin:-6px 0 10px}.linkbtn{background:none;border:0;color:#f7e463;text-decoration:underline;font:inherit;cursor:pointer}
 .rs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:start}
 .rs-box{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 14px;color:#eef2ff;font:inherit;text-align:start;display:block;width:100%}
-.rs-tap{cursor:pointer}.rs-tap:active{background:rgba(255,255,255,.13)}
+.rs-tap{cursor:pointer}.rs-seta-c{margin-left:auto;font-size:22px;line-height:1;opacity:.6;font-weight:400}.rs-tap:active{background:rgba(255,255,255,.13)}
 .rs-h{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}.rs-ic{font-style:normal;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;font-size:18px;color:#0b1433;flex:none}
 .rs-ic.in{background:#3dd6c6}.rs-ic.out{background:#6d8cff}.rs-ic.sal{background:#3dd6c6}
 .rs-v{display:block;font:800 30px/1.2 "Red Hat Display",sans-serif;margin:8px 0 4px;color:#f2fbff}.rs-v.neg{color:#ffb4a3}
@@ -1033,7 +1033,8 @@ function save() {
   if (cloud && syncOn) enqueueChanges();
   render();
   if (!$('#sheet').hidden && $('#sheet .in [data-res]')) $('#sheet .in').innerHTML = contasSemHTML();
-  else if (ui.voltaRes && $('#sheet').hidden) { ui.voltaRes = false; sheet(contasSemHTML()); }
+  else if (!$('#sheet').hidden && $('#sheet .in [data-rec]')) $('#sheet .in').innerHTML = recebSemHTML();
+  else if (ui.voltaRes && $('#sheet').hidden) { const v = ui.voltaRes; ui.voltaRes = false; sheet(v === 'rec' ? recebSemHTML() : contasSemHTML()); }
 }
 function entities() {
   const out = [['settings~main', st.settings]];
@@ -1263,11 +1264,19 @@ function resumoSemanaHTML() {
   <div class="rs-nav"><button class="rs-seta" data-act="resSem" data-v="-1" aria-label="Semana anterior">‹</button><span>${esc(rotuloSemana(r.de, r.ate))}${atual ? '' : ''}</span><button class="rs-seta" data-act="resSem" data-v="1" aria-label="Próxima semana">›</button></div>
   ${atual ? '' : '<p class="rs-volta"><button class="linkbtn" data-act="resSem" data-v="0">Voltar para esta semana</button></p>'}
   <div class="rs-grid">
-   <div class="rs-box"><div class="rs-h"><i class="rs-ic in">↓</i>Recebido na semana</div><b class="rs-v" id="rsRec">${A(r.recebido.total)}</b><small>${esc(div)}</small></div>
-   <button class="rs-box rs-tap" data-act="contasSem"><div class="rs-h"><i class="rs-ic out">↑</i>Gastos da semana</div><b class="rs-v" id="rsGas">${A(r.gastos)}</b><small>Pago ${A(r.pago)} · A pagar ${A(r.falta)}</small></button>
+   <button class="rs-box rs-tap" data-act="recebSem"><div class="rs-h"><i class="rs-ic in">↓</i>Recebido na semana<span class="rs-seta-c">›</span></div><b class="rs-v" id="rsRec">${A(r.recebido.total)}</b><small>${esc(div)}</small></button>
+   <button class="rs-box rs-tap" data-act="contasSem"><div class="rs-h"><i class="rs-ic out">↑</i>Gastos da semana<span class="rs-seta-c">›</span></div><b class="rs-v" id="rsGas">${A(r.gastos)}</b><small>Pago ${A(r.pago)} · A pagar ${A(r.falta)}</small></button>
    <div class="rs-box"><div class="rs-h"><i class="rs-ic sal">⚖</i>Saldo da semana</div><b class="rs-v ${r.saldo < 0 ? 'neg' : ''}" id="rsSal">${A(r.saldo)}</b><small>Recebido − gastos da semana</small></div>
   </div>
   <div class="rs-acts"><button class="btn pri" data-act="lancReceita">+ Lançar receita</button><button class="btn rs-ghost" data-act="contasSem">Ver contas da semana</button></div></section>`;
+}
+function recebSemHTML() {
+  const r = F.resumoSemana(st, ui.resRef || hoje, hoje); const it = r.recebido.itens.slice().sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : 0);
+  const quem = n => it.filter(x => (x.l.pessoa === 'Madu' || x.l.pessoa === 'Vini' ? x.l.pessoa : 'Casal') === n);
+  const bloco = n => { const L = quem(n); return L.length ? `<h4>${n} <b>${A(r.recebido[n])}</b></h4>` + L.map(x => `<div class="li"><span>${esc(x.l.cliente || x.l.descricao || x.l.categoria)} · ${brDate(x.data)}${x.valor < (F.realAUD(x.l) || 0) || x.l.status === 'parcial' ? ' <span class="pill">parte recebida</span>' : ''}</span><b>${A(x.valor)}</b><button class="sm" data-act="editarRec" data-id="${esc(x.l.id)}">Editar</button></div>`).join('') : ''; };
+  return `<div data-rec="1"><h3>Recebido na semana</h3><p class="muted">${esc(rotuloSemana(r.de, r.ate))}. Só o que entrou de fato, pela data em que entrou.</p>
+  ${it.length ? bloco('Madu') + bloco('Vini') + bloco('Casal') : '<p class="muted">Nenhum recebimento nesta semana.</p>'}
+  <div class="kv tot"><span>Recebido na semana</span><b>${A(r.recebido.total)}</b></div><button data-act="fechar">Fechar</button></div>`;
 }
 function contasSemHTML() {
   const r = F.resumoSemana(st, ui.resRef || hoje, hoje);
@@ -1987,6 +1996,8 @@ const act = {
   resSem: e => { const v = +e.dataset.v; if (!v) { ui.resRef = null; return render(); } const ws = F.weekStart(ui.resRef || hoje, st.settings.weekStart); const nv = F.addDays(ws, 7 * v);
     if (F.addDays(nv, 6) < F.inicioPlano(st)) return toast('O planejamento começa em ' + anoMin()); ui.resRef = nv; render(); },
   contasSem: () => sheet(contasSemHTML()),
+  recebSem: () => sheet(recebSemHTML()),
+  editarRec: e => { ui.voltaRes = 'rec'; sheet(editSheet(e.dataset.id)); },
   editarRes: e => { ui.voltaRes = true; sheet(editSheet(e.dataset.id)); },
   moverSem: e => { const l = F.byId(st.lanc, e.dataset.id); const v = +e.dataset.v; const de = l.data; l.data = F.addDays(l.data, v); l.dataEstimada = false; l.hist.push({ em: hoje, acao: 'movido de ' + de + ' para ' + l.data }); F.touch(l); closeSheet(); save(); toast('Movido para ' + F.fmtBR(l.data)); },
   lancReceita: () => { ui.lancTab = 'receitas'; location.hash = '#lancar'; },
@@ -2060,7 +2071,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'd1169014e8'; window.FMV_VER_DATA = '16/12/2026 07:14';
+<script>window.FMV_VER = '64c4139c5c'; window.FMV_VER_DATA = '16/12/2026 07:15';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
