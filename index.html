@@ -529,8 +529,21 @@ function progressoMeta(st, m) {
   if (!m.alvo) return { pct: null, barra: 0, excedente: 0, falta: null, s };
   const pct = base / m.alvo; return { pct, barra: Math.max(0, Math.min(1, pct)), excedente: Math.max(0, base - m.alvo), falta: Math.max(0, m.alvo - base), s };
 }
+// Meta concluída = tem valor-alvo e o valor atual (pago/guardado) chegou a 100%. Derivado dos lançamentos, nunca gravado:
+// se um pagamento for apagado ou corrigido e a meta cair abaixo do alvo, ela volta sozinha para "Em andamento".
+function metaConcluida(st, m) { const p = progressoMeta(st, m); return p.pct !== null && m.alvo > 0 && p.pct >= 1; }
+// Data em que a meta atingiu o alvo pela última vez (e não caiu mais). null se não está concluída.
+// Se o saldo inicial já cobria o alvo, devolve { data: dataRef ou null, inicial: true }.
+function conclusaoMeta(st, m) {
+  if (!metaConcluida(st, m)) return null;
+  const s = saldoMeta(st, m); const base = x => m.tipo === 'reserva' ? x.saldo : x.confirmado;
+  const datas = [...new Set(s.hist.filter(l => !s.fora.includes(l.id)).map(l => l.data))].sort();
+  let prev = s.inicial >= m.alvo, data = null;
+  for (const d of datas) { const ok = base(saldoMeta(st, m, d)) >= m.alvo; if (ok && !prev) data = d; prev = ok; }
+  return data === null ? { data: m.dataRef || null, inicial: true } : { data, inicial: false };
+}
 function sugestaoSemanal(st, m, hoje) {
-  if (m.pausada) return 0; const p = progressoMeta(st, m);
+  if (m.pausada || metaConcluida(st, m)) return 0; const p = progressoMeta(st, m);
   if (p.falta === 0) return 0;
   if (m.prazo && p.falta !== null) { const sem = Math.max(1, Math.ceil(diffDays(hoje, m.prazo) / 7)); return Math.ceil(p.falta / sem); }
   return m.semanal || 0;
@@ -822,7 +835,7 @@ function demo(st, hoje) {
 
 const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
-  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, progressoMeta, sugestaoSemanal, divergenciaMeta,
+  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, progressoMeta, metaConcluida, conclusaoMeta, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
   exportarCSV, lerCSV, CSV_COLS, gerarBackup, verificarBackup, sha256, exportarICS, demo, fingerprint, gastoCategoria, hashStr, contagem };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMV = api;
@@ -1041,7 +1054,7 @@ function toast(t) { const e = $('#toast'); e.textContent = t; e.hidden = false; 
 function val(id) { const e = document.getElementById(id); return e ? e.value : ''; }
 function money(id) { return F.parseMoney(val(id)); }
 function dateIn(id, v) { return `<input id="${id}" type="date" value="${esc(v || hoje)}">`; }
-function metaOpts(sel, tipos) { return '<option value="">—</option>' + F.live(st.meta).filter(m => !tipos || tipos.includes(m.tipo)).map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.nome)}</option>`).join(''); }
+function metaOpts(sel, tipos) { return '<option value="">—</option>' + F.live(st.meta).filter(m => !tipos || tipos.includes(m.tipo)).map(m => `<option value="${esc(m.id)}"${m.id === sel ? ' selected' : ''}>${esc(m.nome)}${F.metaConcluida(st, m) ? ' (concluída)' : ''}</option>`).join(''); }
 async function baixar(nome, texto, tipo) {
   if (!(window.claude && window.claude.use)) {
     ui.share = null;
@@ -1248,9 +1261,29 @@ function ocSheet(id) {
 
 function metas() {
   const M = F.live(st.meta).sort((a, b) => (a.prioridade || 9) - (b.prioridade || 9));
-  const grupo = (t, nome) => { const g = M.filter(m => m.tipo === t); return g.length ? `<h2>${nome}</h2>` + g.map(cardMeta).join('') : ''; };
-  return `<section class="card"><p class="muted">Dinheiro guardado fica no total do casal mas não está livre. Compra parcelada e dívida aparecem separadas.</p><button class="pri" data-act="novaMeta">+ Nova meta ou reserva</button> <a class="btn" href="#parcelas">Parcelas e dívidas</a></section>
-  ${grupo('reserva', 'Dinheiro guardado')}${grupo('compra', 'Compras e empréstimos internos')}${grupo('divida', 'Dívidas sendo quitadas')}`;
+  const C = M.filter(m => F.metaConcluida(st, m)), A0 = M.filter(m => !F.metaConcluida(st, m));
+  const t = ui.metasTab === 'conc' ? 'conc' : 'and';
+  const tabs = `<div class="chips" style="margin-bottom:12px">${[['and', 'Em andamento', A0.length], ['conc', 'Concluídas', C.length]].map(([k, n, q]) => `<button class="chip${t === k ? ' on' : ''}" data-act="mtab" data-v="${k}">${n} (${q})</button>`).join('')}</div>`;
+  if (t === 'conc') {
+    const ord = C.map(m => ({ m, c: F.conclusaoMeta(st, m) })).sort((a, b) => ((b.c && b.c.data) || '') < ((a.c && a.c.data) || '') ? -1 : 1);
+    return tabs + `<section class="card"><p class="muted">Metas que chegaram a 100% do valor. Saem das sugestões semanais e do Início. Se um pagamento for apagado ou corrigido e a meta ficar abaixo do valor, ela volta sozinha para Em andamento. Nada do histórico é apagado.</p></section>`
+      + (ord.length ? ord.map(x => cardConcluida(x.m, x.c)).join('') : '<section class="card"><p class="muted">Nenhuma meta concluída ainda.</p></section>');
+  }
+  const grupo = (tp, nome) => { const g = A0.filter(m => m.tipo === tp); return g.length ? `<h2>${nome}</h2>` + g.map(cardMeta).join('') : ''; };
+  return tabs + `<section class="card"><p class="muted">Dinheiro guardado fica no total do casal mas não está livre. Compra parcelada e dívida aparecem separadas. Ao chegar a 100% do valor, a meta passa para Concluídas.</p><button class="pri" data-act="novaMeta">+ Nova meta ou reserva</button> <a class="btn" href="#parcelas">Parcelas e dívidas</a></section>
+  ${grupo('reserva', 'Dinheiro guardado')}${grupo('compra', 'Compras e empréstimos internos')}${grupo('divida', 'Dívidas sendo quitadas')}${A0.length ? '' : '<section class="card"><p class="muted">Nenhuma meta em andamento.</p></section>'}`;
+}
+function cardConcluida(m, c) {
+  const p = F.progressoMeta(st, m); const val = m.tipo === 'reserva' ? p.s.saldo : p.s.confirmado;
+  const H = p.s.hist.slice().sort((a, b) => a.data < b.data ? 1 : -1);
+  const quando = c && c.data ? brDate(c.data) : 'antes do primeiro registro no app';
+  return `<section class="card meta concl"><h3>${esc(m.nome)} <span class="pill ok">Concluída</span></h3>
+  <div class="kv"><span>Valor total</span><b>${A(m.alvo, m.moeda)}</b></div>
+  <div class="kv"><span>${m.tipo === 'reserva' ? 'Guardado' : 'Pago'}</span><b>${A(val, m.moeda)}</b></div>
+  <div class="kv"><span>Concluída em</span><b>${esc(quando)}</b></div>
+  ${p.excedente > 0 ? `<p class="pill warn">Acima do valor: ${A(p.excedente, m.moeda)} — conferir</p>` : ''}
+  <details><summary>Histórico de pagamentos (${H.length})</summary>${m.saldoInicial ? `<p class="muted">Saldo inicial ${A(m.saldoInicial, m.moeda)}</p>` : ''}${H.length ? linhasLanc(H) : '<p class="muted">Sem lançamentos.</p>'}</details>
+  <div class="row"><button class="sm" data-act="editMeta" data-id="${esc(m.id)}">Ajustar</button></div></section>`;
 }
 function cardMeta(m) {
   const p = F.progressoMeta(st, m); const sg = F.sugestaoSemanal(st, m, hoje); const dv = F.divergenciaMeta(st, m);
@@ -1719,6 +1752,7 @@ const act = {
   retomarRec: e => { F.retomarComp(st, e.dataset.id, hoje); save(); toast('Repetição retomada a partir de hoje'); },
   semanasRec: e => { ui.recAberta = ui.recAberta === e.dataset.id ? null : e.dataset.id; render(); },
   ctab: e => { ui.contasTab = e.dataset.v; render(); },
+  mtab: e => { ui.metasTab = e.dataset.v; render(); },
   excluir: e => { const l = F.byId(st.lanc, e.dataset.id); l.del = true; l.hist.push({ em: hoje, acao: 'excluído' }); F.touch(l); closeSheet(); save(); toast('Excluído'); },
   confirmarImport: () => { const r = F.aplicarImportacao(st, ui.prev, { incluirDuplicatas: $('#incdup') && $('#incdup').checked }); ui.prev = null; save(); toast(r.importados + ' lançamentos, ' + r.metas + ' metas e ' + r.comps + ' contas propostas importados'); },
   cancelarImport: () => { ui.prev = null; render(); },
