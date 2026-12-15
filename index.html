@@ -117,6 +117,7 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .quem-box .row button{display:inline-flex;align-items:center}
 .perfil{display:flex;gap:14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.perfil>div{flex:1}
 .perfil label.btn{display:inline-flex;cursor:pointer;position:relative}
+.aj-it{padding:12px 0;border-bottom:1px solid var(--line)}.aj-it p{margin:4px 0 8px;color:var(--mut)}
 .quem-t{margin:14px 0 6px}
 .chip.quem{display:inline-flex;align-items:center;text-align:left}.chip.quem small{display:block;font-weight:700;color:inherit}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
@@ -1016,7 +1017,75 @@ function demo(st, hoje) {
   return { c1, m };
 }
 
-const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch, setAtor, getAtor, marcarHist, autoria,
+
+/* ---------- Ajuda (Mais › Ajuda) ----------
+   ÚNICO lugar com os textos da Ajuda. Ao mudar uma tela, nome de botão ou caminho, atualize aqui.
+   ir: { h: '#tela', lanc: aba do Lançar, ctab: aba de Contas, mtab: aba de Metas }. off: função que ainda não existe. */
+const AJUDA = [
+  { t: 'Adicionar ou trocar foto de perfil', k: 'foto perfil avatar imagem selfie trocar vini vinicius madu', p: 'Mais › Perfis › Trocar foto, no bloco da pessoa. A foto aparece na bolinha à direita de cada lançamento; sem foto, aparece M ou V.', ir: { h: '#perfis' }, b: 'Ir para meu perfil' },
+  { t: 'Mudar o nome do perfil', k: 'nome perfil renomear vinicius madu', p: 'Mais › Perfis: edite o Nome e toque em Salvar nomes.', ir: { h: '#perfis' }, b: 'Abrir Perfis' },
+  { t: 'Escolher quem está lançando neste aparelho', k: 'quem lancou perfil aparelho celular autor trocar usuario', p: 'Com login, o perfil é o do e-mail que entrou. Sem login: Mais › Perfis › Quem usa este aparelho.', ir: { h: '#perfis' }, b: 'Abrir Perfis' },
+  { t: 'Ver quem lançou cada gasto', k: 'quem lancou autor lancado selo bolinha m v filtro pessoa', p: 'A bolinha à direita do valor mostra quem lançou (M, V ou a foto). Em Mais › Lançamentos dá para filtrar por Todos, Madu ou Vinícius e ver o total de cada um.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
+  { t: 'Lançar um gasto', k: 'lancar gasto despesa compra gastei novo adicionar', p: 'Toque em Lançar (abre em Gastos), preencha valor, categoria e data e toque em Salvar gasto.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar gasto' },
+  { t: 'Lançar uma receita', k: 'receita recebimento entrada salario cliente recebi ganho', p: 'Lançar › Receitas. Dá para lançar várias linhas de uma vez e salvar com Salvar receitas.', ir: { h: '#lancar', lanc: 'receitas' }, b: 'Lançar receita' },
+  { t: 'Criar uma conta que se repete', k: 'repetir recorrente fixa mensal semanal todo mes conta optus aluguel automatica', p: 'Lançar › Gastos › campo Repetir: escolha Toda semana, Todo mês no mesmo dia, A cada 3 meses ou Personalizado. Cada vencimento entra como A pagar na semana dele.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar com repetição' },
+  { t: 'Ver, pausar ou editar contas recorrentes', k: 'recorrente conta pausar retomar editar repetir fixa', p: 'Contas › Contas recorrentes: Editar, Pausar/Retomar ou Ver semanas.', ir: { h: '#contas', ctab: 'rec' }, b: 'Abrir contas recorrentes' },
+  { t: 'Pagar uma conta', k: 'pagar conta boleto vencimento fatura quitar', p: 'Lançar › Pagar conta, ou Início › Gastos da semana › Marcar pago / Pagar.', ir: { h: '#lancar', lanc: 'pagamento' }, b: 'Abrir Pagar conta' },
+  { t: 'Dizer quem pagou (pagamento pessoal)', k: 'pago por pagou pessoal conjunta conta conjunta madu vinicius', p: 'O padrão é Os dois (conta conjunta). Se saiu do dinheiro de um só, mude o campo Pago por no Lançar ou em Editar.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Abrir Lançar' },
+  { t: 'Editar, excluir ou mudar de semana um lançamento', k: 'editar alterar corrigir excluir apagar mover semana lancamento', p: 'Início › Gastos da semana › Editar, ou Mais › Lançamentos e toque no lançamento. Excluir pede um segundo toque; Mover leva para a semana anterior ou a próxima.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
+  { t: 'Ver os gastos da semana', k: 'semana gastos resumo quanto gastei pago a pagar saldo', p: 'Início › Resumo da semana. Use as setas para trocar de semana e toque em Gastos para ver a lista.', ir: { h: '#inicio' }, b: 'Abrir Início' },
+  { t: 'Ver o que recebemos na semana', k: 'recebido semana receitas entrou', p: 'Início › toque no card Recebido na semana.', ir: { h: '#inicio' }, b: 'Abrir Início' },
+  { t: 'Ver gastos por mês e por semana', k: 'mes meses semana calendario mensal', p: 'Meses › escolha o mês › toque numa semana.', ir: { h: '#meses' }, b: 'Abrir Meses' },
+  { t: 'Ver gastos por categoria (ex.: gastos variáveis)', k: 'categoria relatorio grafico gastos variaveis total porcentagem', p: 'Mais › Relatórios › Gastos por categoria. Toque numa categoria para ver cada compra.', ir: { h: '#relatorios' }, b: 'Abrir Relatórios' },
+  { t: 'Criar uma meta', k: 'meta nova criar objetivo compra futura iphone', p: 'Mais › Metas e compras › + Nova meta ou reserva.', ir: { h: '#metas', mtab: 'and' }, b: 'Abrir Metas' },
+  { t: 'Editar uma meta', k: 'editar meta alterar ajustar valor alvo nome', p: 'Mais › Metas e compras › no card da meta, toque em Ajustar.', ir: { h: '#metas', mtab: 'and' }, b: 'Abrir Metas' },
+  { t: 'Pagar, aportar ou devolver numa meta', k: 'aportar pagar devolver meta divida serasa iphone parcela', p: 'Mais › Metas e compras › botão Aportar, Pagar (dívida) ou Devolver (repor dinheiro usado).', ir: { h: '#metas', mtab: 'and' }, b: 'Abrir Metas' },
+  { t: 'Marcar uma meta como quitada', k: 'quitar quitada concluir meta concluida terminada', p: 'Mais › Metas e compras › Marcar como quitada. Ao chegar a 100%, a meta vai sozinha para Concluídas.', ir: { h: '#metas', mtab: 'and' }, b: 'Abrir Metas' },
+  { t: 'Ver metas concluídas', k: 'concluida concluidas meta quitada historico', p: 'Mais › Metas e compras › Concluídas.', ir: { h: '#metas', mtab: 'conc' }, b: 'Ver Concluídas' },
+  { t: 'Guardar ou retirar dinheiro da reserva', k: 'reserva guardar depositar retirar poupanca cofrinho cash', p: 'Guardado › + Depositar ou − Retirar.', ir: { h: '#guardado' }, b: 'Abrir Guardado' },
+  { t: 'Ajustar o saldo, renomear ou excluir uma reserva', k: 'saldo reserva ajustar corrigir renomear excluir conta cash', p: 'Guardado › ••• ao lado da reserva › Editar nome, Ajustar saldo (conta + cash) ou Excluir reserva.', ir: { h: '#guardado' }, b: 'Abrir Guardado' },
+  { t: 'Criar uma nova reserva', k: 'nova reserva criar guardar', p: 'Guardado › Outras reservas › + Nova.', ir: { h: '#guardado' }, b: 'Abrir Guardado' },
+  { t: 'Parcelas e dívidas (Afterpay, StepPay, ZipPay)', k: 'parcela parcelado afterpay steppay zippay divida emprestimo', p: 'Mais › Parcelas e dívidas.', ir: { h: '#parcelas' }, b: 'Abrir Parcelas' },
+  { t: 'Gerar backup', k: 'backup copia seguranca salvar exportar guardar dados', p: 'Mais › Backup e exportação › Gerar backup. Guarde o arquivo fora do celular.', ir: { h: '#backup' }, b: 'Abrir Backup' },
+  { t: 'Restaurar um backup', k: 'restaurar recuperar backup voltar dados', p: 'Mais › Backup e exportação › Restaurar: escolha o arquivo ou cole o texto. Nada é substituído antes de você confirmar.', ir: { h: '#backup' }, b: 'Abrir Backup' },
+  { t: 'Exportar para planilha (CSV)', k: 'exportar csv planilha excel', p: 'Mais › Backup e exportação › Exportar CSV.', ir: { h: '#backup' }, b: 'Abrir Backup' },
+  { t: 'Sincronizar com o celular do outro', k: 'sincronizar sync nuvem compartilhar login entrar celular vini', p: 'Mais › Sincronização do casal: entre com o seu e-mail e ligue a sincronização.', ir: { h: '#sync' }, b: 'Abrir Sincronização' },
+  { t: 'Esqueci a senha', k: 'senha esqueci trocar redefinir login', p: 'Mais › Sincronização do casal › Esqueci a senha (aparece quando você não está conectada).', ir: { h: '#sync' }, b: 'Abrir Sincronização' },
+  { t: 'Exportar vencimentos para o calendário', k: 'calendario ics lembrete aviso agenda', p: 'Contas › Vencimentos › Exportar calendário (.ics).', ir: { h: '#contas', ctab: 'venc' }, b: 'Abrir Vencimentos' },
+  { t: 'Fechar a semana', k: 'fechar fechamento semana conferir', p: 'Mais › Fechamento semanal: cinco passos para conferir a semana.', ir: { h: '#fechar' }, b: 'Abrir Fechamento' },
+  { t: 'Mudar categorias, contas e atalhos', k: 'ajustes categoria atalho modelo configuracao contas bancarias', p: 'Mais › Ajustes.', ir: { h: '#ajustes' }, b: 'Abrir Ajustes' },
+  { t: 'Atualizar o app / ver a versão', k: 'versao atualizar nova versao update', p: 'A versão aparece no fim de Mais. Quando houver nova versão, aparece um aviso para tocar e atualizar.', ir: { h: '#mais' }, b: 'Abrir Mais' },
+  { t: 'Notificação no celular quando uma conta vence', k: 'notificacao aviso alerta push lembrete', off: true, p: 'Ainda não disponível no app. Por enquanto, exporte os vencimentos para o calendário do celular (Contas › Vencimentos › Exportar calendário).', ir: { h: '#contas', ctab: 'venc' }, b: 'Abrir Vencimentos' },
+  { t: 'Anexar foto de recibo ou comprovante', k: 'recibo comprovante anexo nota fiscal foto do recibo', off: true, p: 'Ainda não disponível no app.' },
+  { t: 'Dividir um gasto entre os dois', k: 'dividir rachar metade split', off: true, p: 'Ainda não disponível. Gastos são do casal; use Pago por só quando saiu do dinheiro de um.' },
+  { t: 'Exportar em PDF', k: 'pdf imprimir relatorio pdf', off: true, p: 'Ainda não disponível. Use Exportar CSV (Mais › Backup e exportação) e abra na planilha.', ir: { h: '#backup' }, b: 'Abrir Backup' },
+  { t: 'Trocar tema claro/escuro', k: 'tema escuro claro modo noturno cor', off: true, p: 'Não há botão no app: ele segue o modo claro/escuro do celular.' }
+];
+const AJ_SIN = [['foto', 'avatar', 'imagem', 'retrato', 'selfie', 'perfil'], ['gasto', 'despesa', 'compra', 'gastei', 'gastar'], ['receita', 'recebimento', 'entrada', 'salario', 'ganho', 'recebi', 'receber'],
+  ['conta', 'boleto', 'fatura', 'vencimento'], ['repetir', 'recorrente', 'fixa', 'repete', 'repeticao', 'automatica'], ['meta', 'objetivo', 'sonho'], ['reserva', 'guardado', 'poupanca', 'economia', 'guardar', 'cofrinho', 'depositar'],
+  ['backup', 'copia', 'seguranca'], ['restaurar', 'recuperar'], ['editar', 'alterar', 'mudar', 'corrigir', 'trocar', 'ajustar', 'modificar'], ['excluir', 'apagar', 'deletar', 'remover', 'tirar'],
+  ['sincronizar', 'sync', 'nuvem', 'compartilhar', 'sincronizacao'], ['relatorio', 'grafico', 'total', 'categoria'], ['pagar', 'pago', 'quitar', 'quitada', 'quitado', 'paguei'], ['divida', 'serasa', 'emprestimo', 'parcela', 'parcelado'],
+  ['exportar', 'csv', 'planilha', 'excel'], ['senha', 'login', 'entrar'], ['autor', 'quem', 'lancou', 'lancado'], ['lancar', 'adicionar', 'novo', 'nova', 'criar', 'registrar', 'cadastrar'], ['notificacao', 'aviso', 'alerta', 'lembrete']];
+const AJ_STOP = new Set('o a os as um uma de do da dos das e em no na nos nas para pra por com como que eu meu minha quero fazer onde ver se ao the'.split(' '));
+function ajNorm(t) { return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9 ]/g, ' '); }
+function ajTokens(t) { return ajNorm(t).split(/\s+/).filter(w => w.length > 1 && !AJ_STOP.has(w)); }
+function ajParecido(a, b) { if (a === b) return true; const n = Math.min(a.length, b.length); if (n >= 3 && (a.startsWith(b) || b.startsWith(a))) return true;
+  if (n >= 4 && a.slice(0, -1) === b.slice(0, -1)) return true; return false; }
+function ajExpand(w) { const out = new Set([w]); for (const g of AJ_SIN) if (g.some(x => ajParecido(x, w))) g.forEach(x => out.add(x)); return [...out]; }
+function buscarAjuda(q, lista) {
+  const L = lista || AJUDA; const qs = ajTokens(q); if (!qs.length) return [];
+  const res = [];
+  for (const it of L) {
+    const tt = ajTokens(it.t), kk = ajTokens(it.k).concat(tt); let sc = 0, achou = 0;
+    for (const w of qs) { const ex = ajExpand(w); const emT = tt.some(x => ex.some(e => ajParecido(x, e))); const emK = emT || kk.some(x => ex.some(e => ajParecido(x, e)));
+      if (emK) { achou++; sc += emT ? 3 : 2; if (tt.includes(w) || kk.includes(w)) sc += 1; } }
+    if (achou) res.push({ it, sc: sc + (achou === qs.length ? 4 : 0) });
+  }
+  res.sort((a, b) => b.sc - a.sc); const top = res.length ? res[0].sc : 0;
+  return res.filter(x => x.sc >= top * 0.5).map(x => x.it).slice(0, 8);
+}
+
+const api = { AJUDA, buscarAjuda, CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch, setAtor, getAtor, marcarHist, autoria,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, rotuloFreq, freqPassos, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
   cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, ligarIphoneReserva, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
@@ -1277,7 +1346,7 @@ async function baixar(nome, texto, tipo) {
 }
 
 /* ---------- telas ---------- */
-const VIEWS = { perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
+const VIEWS = { ajuda, perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.setAtor(perfilAtivo()); F.gerarOcorrencias(st, hoje);
   if (ui.resRef) { const fim = F.addDays(F.weekStart(ui.resRef, st.settings.weekStart), 6); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
@@ -1286,7 +1355,7 @@ function render() {
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   if (v === 'lancar' && ui.ultimaTela !== 'lancar') { ui.lancTab = ui.lancProx || 'gasto'; ui.lancProx = null; } ui.ultimaTela = v;
   $('#main').innerHTML = fn();
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis'].includes(v) ? 'mais' : v)));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda'].includes(v) ? 'mais' : v)));
   const demo = st.lanc.some(l => l.origem === 'demo' && !l.del);
   $('#demo').hidden = !demo; badge();
 }
@@ -1678,6 +1747,15 @@ function editSheet(id) {
   ${l.hist && l.hist.length ? `<h4>Histórico</h4><ul>${l.hist.map(h => `<li>${esc(h.em)} · ${esc(h.acao)}${h.quem ? ' · por ' + esc(nomePerfil(h.quem)) : ''}</li>`).join('')}</ul>` : ''}`;
 }
 
+function ajudaRes(q) {
+  const L = q.trim() ? F.buscarAjuda(q) : F.AJUDA.filter(x => !x.off).slice(0, 8);
+  if (!L.length) return '<p class="muted">Nada encontrado. Tente outras palavras, como “gasto”, “meta”, “foto” ou “backup”.</p>';
+  return (q.trim() ? '' : '<h4>Mais procurados</h4>') + L.map(it => `<div class="aj-it"><b>${esc(it.t)}</b>${it.off ? ' <span class="pill warn">ainda não disponível</span>' : ''}<p>${esc(it.p)}</p>${it.ir ? `<button class="sm${it.off ? '' : ' pri'}" data-act="ajudaIr" data-i="${F.AJUDA.indexOf(it)}">${esc(it.b || 'Abrir')} ›</button>` : ''}</div>`).join('');
+}
+function ajuda() {
+  return `<section class="card"><h2>Ajuda</h2><label>O que você quer fazer?<input id="ajq" type="search" placeholder="Ex.: foto de perfil, lançar um gasto, backup" value="${esc(ui.ajq || '')}" autocomplete="off"></label>
+  <div id="ajres">${ajudaRes(ui.ajq || '')}</div><p class="muted">Funciona sem internet.</p></section>`;
+}
 function perfisView() {
   const P = perfis(); const login = perfilLogin(); const aqui = perfilAtivo();
   return `<section class="card"><h2>Perfis</h2><p class="muted">Cada lançamento guarda quem cadastrou. Nome e foto aparecem só na lista de Lançamentos.</p>
@@ -1694,7 +1772,7 @@ function fotoPequena(file) { return new Promise((ok, erro) => { const r = new Fi
 function mais() {
   const links = [['#fechar', 'Fechamento semanal', 'Cinco passos para conferir a semana'], ['#semana', 'Visão da semana', 'Tudo de segunda a domingo'], ['#relatorios', 'Relatórios', 'Planejado × realizado, por pessoa e categoria'],
     ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
-    ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#perfis', 'Perfis', 'Nome e foto de Madu e Vinícius'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
+    ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#perfis', 'Perfis', 'Nome e foto de Madu e Vinícius'], ['#ajuda', 'Ajuda', 'O que você quer fazer? Busque e vá direto para a tela'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
   return `<section class="card">${links.map(([h, t, s]) => `<a class="menu" href="${h}"><b>${t}</b><span>${s}</span></a>`).join('')}</section>
   <p class="muted" id="versaoApp" style="text-align:center">${window.FMV_VER ? `Versão ${esc(window.FMV_VER_DATA || '')} · ${esc(window.FMV_VER)}` : 'Versão do Claude'}</p>`;
 }
@@ -2060,6 +2138,9 @@ const act = {
   drillCat: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g.despesas.concat(r.g.parcelas).filter(l => (l.categoria || 'Sem categoria') === e.dataset.v).map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
   filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
   limparFiltro: () => { ui.filtro = { q: '', mes: '', tipo: '', conferir: false }; render(); },
+  ajudaIr: e => { const it = F.AJUDA[+e.dataset.i]; if (!it || !it.ir) return; const d = it.ir;
+    if (d.lanc) { ui.lancProx = d.lanc; ui.lancTab = d.lanc; } if (d.ctab) ui.contasTab = d.ctab; if (d.mtab) ui.metasTab = d.mtab;
+    if (location.hash === d.h) render(); else location.hash = d.h; },
   filtroQuem: e => { ui.filtro.quem = e.dataset.v; render(); },
   perfilAqui: e => { try { localStorage.setItem('fmv-perfil', e.dataset.v); } catch (err) { } render(); toast('Lançando como ' + nomePerfil(e.dataset.v)); },
   perfisOk: () => { salvarPerfis(p => { for (const k of ['Madu', 'Vini']) { const n = val('pn-' + k).trim(); if (n) p[k].nome = n; } }); toast('Perfis salvos'); },
@@ -2143,6 +2224,7 @@ document.addEventListener('click', e => {
   if (t.id === 'sheet' && e.target !== t) return;
   const f = act[t.dataset.act]; if (f) { e.preventDefault(); try { const r = f(t); if (r && r.catch) r.catch(err => toast('Erro: ' + err.message)); } catch (err) { toast('Erro: ' + err.message); console.error(err); } }
 });
+document.addEventListener('input', e => { if (e.target.id === 'ajq') { ui.ajq = e.target.value; const r = document.getElementById('ajres'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
 document.addEventListener('change', async e => {
   const t = e.target;
   if (t.dataset.l !== undefined && t.dataset.f === 'status') { lerLote(); render(); }
@@ -2171,7 +2253,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'b3b6fed44f'; window.FMV_VER_DATA = '16/12/2026 07:58';
+<script>window.FMV_VER = '40f33a6752'; window.FMV_VER_DATA = '16/12/2026 08:38';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
