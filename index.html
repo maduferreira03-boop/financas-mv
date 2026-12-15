@@ -82,6 +82,19 @@ nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}na
 textarea{font-family:ui-monospace,monospace;font-size:13px}
 .big-actions{margin-bottom:20px}.big-actions .btn{flex:1}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut)}.stack td:empty{display:none}}
+.resumo{text-align:center;padding:18px 14px}.resumo .rs-t{font:800 24px/1.2 "Red Hat Display",sans-serif;color:#fff;margin:2px 0 10px}
+.rs-nav{display:inline-flex;align-items:center;gap:6px;border:1.5px solid rgba(200,215,255,.45);border-radius:99px;padding:2px 4px;margin-bottom:12px;font-weight:700}
+.rs-seta{background:none;border:0;color:#fff;font-size:26px;line-height:1;min-width:44px;min-height:40px;cursor:pointer}
+.rs-volta{margin:-6px 0 10px}.linkbtn{background:none;border:0;color:#f7e463;text-decoration:underline;font:inherit;cursor:pointer}
+.rs-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;text-align:start}
+.rs-box{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 14px;color:#eef2ff;font:inherit;text-align:start;display:block;width:100%}
+.rs-tap{cursor:pointer}.rs-tap:active{background:rgba(255,255,255,.13)}
+.rs-h{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px}.rs-ic{font-style:normal;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;font-size:18px;color:#0b1433;flex:none}
+.rs-ic.in{background:#3dd6c6}.rs-ic.out{background:#6d8cff}.rs-ic.sal{background:#3dd6c6}
+.rs-v{display:block;font:800 30px/1.2 "Red Hat Display",sans-serif;margin:8px 0 4px;color:#f2fbff}.rs-v.neg{color:#ffb4a3}
+.rs-box small{color:#cfd7f5;font-size:13px}
+.rs-acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}.rs-acts .btn{min-height:44px}.rs-ghost{background:transparent!important;color:#fff!important;border:1.5px solid rgba(200,215,255,.6)!important}
+@media(max-width:600px){.rs-grid{grid-template-columns:1fr}.rs-acts .btn{flex:1 1 100%}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -639,6 +652,48 @@ function resumoPeriodo(st, de, ate, hoje) {
   return { L, entrou, aReceber: aReceberV, saiu, guardado, falta, ocs };
 }
 
+// Resumo da semana (Início): só lançamentos e contas da semana seg–dom.
+// Recebido = dinheiro que entrou na semana (data do recebimento; previstas ficam fora).
+// Gastos = já pago na semana (despesas e parcelas, fora aportes/transferências e "fora do caixa")
+//        + ainda a pagar das contas que vencem na semana (sem orçamentos; contas de outras semanas não entram).
+// Aportes em reservas/metas contam como gasto (decisão da Madu, 15/12/2026).
+function recebimentosReceita(l) {
+  if (l.tipo !== 'receita' || l.del || l.naoCaixa) return [];
+  const tot = realAUD(l) || 0; if (!tot || !l.realizado) return [];
+  const fator = tot / l.realizado; const hs = (l.hist || []).filter(h => h.acao === 'recebido' && h.valor > 0);
+  const soma = hs.reduce((a, h) => a + h.valor, 0);
+  const out = hs.map(h => ({ data: h.em, valor: Math.round(h.valor * fator) }));
+  if (soma < l.realizado) out.push({ data: l.dataRecebida && !hs.length ? l.dataRecebida : l.data, valor: Math.round((l.realizado - soma) * fator) });
+  return out;
+}
+function resumoSemana(st, ref, hoje) {
+  const de = weekStart(ref, st.settings.weekStart), ate = addDays(de, 6);
+  const rec = { total: 0, Madu: 0, Vini: 0, Casal: 0, itens: [] };
+  for (const l of live(st.lanc)) for (const r of recebimentosReceita(l)) if (r.data >= de && r.data <= ate) {
+    rec.total += r.valor; const k = l.pessoa === 'Madu' || l.pessoa === 'Vini' ? l.pessoa : 'Casal'; rec[k] += r.valor; rec.itens.push({ l, data: r.data, valor: r.valor }); }
+  const pagos = [], aPagar = [];
+  for (const l of live(st.lanc)) {
+    if (l.naoCaixa || l.data < de || l.data > ate) continue;
+    if (l.tipo === 'aporte' && !l.mover && !l.retirada) { // decisão da Madu: dinheiro guardado conta como gasto da semana
+      const pg = realAUD(l) || 0; const m = l.metaId && byId(st.meta, l.metaId); const nome = (m ? m.nome : l.categoria) + ' (guardado)';
+      if (pg) pagos.push({ l, nome, data: l.data, valor: pg, guardado: true });
+      if (l.status === 'pendente' || l.status === 'parcial') { const f = (planAUD(l) || 0) - pg; if (f > 0) aPagar.push({ l, nome, data: l.data, valor: f, guardado: true }); }
+      continue;
+    }
+    if (l.tipo !== 'despesa' && l.tipo !== 'parcela') continue;
+    const pg = realAUD(l) || 0; if (pg) pagos.push({ l, nome: l.descricao || l.categoria, data: l.data, valor: pg });
+    if (!l.ocId && (l.status === 'pendente' || l.status === 'parcial')) { const f = (planAUD(l) || 0) - pg; if (f > 0) aPagar.push({ l, nome: l.descricao || l.categoria, data: l.data, valor: f }); }
+  }
+  for (const o of st.oc) {
+    if (o.cancelada || o.venc < de || o.venc > ate || o.venc < inicioPlano(st)) continue; const c = byId(st.comp, o.compId); if (!c || c.orcamento) continue;
+    const f = restanteOc(st, o, hoje); if (f > 0) aPagar.push({ oc: o, comp: c, nome: c.nome, data: o.venc, valor: f, atrasada: o.venc < hoje });
+  }
+  for (const pl of live(st.plano)) for (const pa of resumoPlano(st, pl, hoje).abertas) if (pa.venc >= de && pa.venc <= ate) aPagar.push({ plano: pl, pa, nome: pl.nome + ' ' + pa.n + '/' + pl.parcelas.length, data: pa.venc, valor: pa.restante });
+  const pago = pagos.reduce((a, x) => a + x.valor, 0), falta = aPagar.reduce((a, x) => a + x.valor, 0);
+  pagos.sort((a, b) => a.data < b.data ? -1 : 1); aPagar.sort((a, b) => a.data < b.data ? -1 : 1);
+  return { de, ate, recebido: rec, pagos, aPagar, pago, falta, gastos: pago + falta, saldo: rec.total - pago - falta };
+}
+
 /* ---------- totais e relatórios ---------- */
 function totaisPorMoeda(lista) {
   const t = {}; for (const l of lista) { const k = l.moeda || 'AUD'; t[k] = (t[k] || 0) + (l.realizado || 0) * (l.tipo === 'receita' ? 1 : -1); } return t;
@@ -855,7 +910,7 @@ function demo(st, hoje) {
 
 const api = { CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
-  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, progressoMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
+  cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
   exportarCSV, lerCSV, CSV_COLS, gerarBackup, verificarBackup, sha256, exportarICS, demo, fingerprint, gastoCategoria, hashStr, contagem };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.FMV = api;
@@ -907,6 +962,7 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(st)); persist = 'local'; } catch (e) { persist = 'memoria'; }
   if (cloud && syncOn) enqueueChanges();
   render();
+  if (!$('#sheet').hidden && $('#sheet .in [data-res]')) $('#sheet .in').innerHTML = contasSemHTML();
 }
 function entities() {
   const out = [['settings~main', st.settings]];
@@ -1106,22 +1162,14 @@ function render() {
 
 function inicio() {
   const p = F.painel(st, hoje, ui.horiz || st.settings.horizonte);
-  const h = ui.horiz || st.settings.horizonte;
-  const chips = [['proxima', 'Até a próxima entrada'], ['7', '7 dias'], ['14', '14 dias'], ['30', '30 dias']].map(([k, t]) => `<button class="chip${String(h) === k ? ' on' : ''}" data-act="horiz" data-v="${k}">${t}</button>`).join('');
   const lem = F.lembretesHoje(st, hoje);
-  const big = p.livreApos === null ? `<div class="big muted">Falta o saldo inicial</div><p>Sem o saldo confirmado das contas, o app não calcula quanto está livre. <a href="#ajustes">Informar saldo</a> ou faça o <a href="#fechar">fechamento</a>.</p>`
-    : `<div class="big ${p.livreApos < 0 ? 'neg' : ''}">${A(p.livreApos)}</div><p class="muted">livre ${esc(p.H.rotulo)}, depois de contas, parcelas e aportes previstos. Contando as receitas previstas: <b>${A(p.livreAposComPrevistas)}</b>.</p>`;
-  const rec = p.recSemana; const maxR = Math.max(rec.Madu, rec.Vini, 1);
-  return `${ui.juncao ? '<section class="card warnbox"><h3>Sincronização esperando você</h3><p>A nuvem do casal e este aparelho têm dados diferentes. Nada foi juntado ainda.</p><a class="btn pri" href="#sync">Revisar junção</a></section>' : ''}<section class="hero"><div class="chips">${chips}</div><h2>Quanto fica livre</h2>${big}
-  <div class="grid3"><div><span>Saldo real confirmado</span><b>${A(p.real)}</b></div><div><span>Projeção com receitas previstas</span><b>${A(p.projecao)}</b></div><div><span>Livre hoje (sem reservas)</span><b>${A(p.livreHoje)}</b></div></div></section>
+  const fimSem = F.addDays(F.weekStart(hoje, st.settings.weekStart), 6); const aRec = F.live(st.lanc).filter(l => l.tipo === 'receita' && F.aReceber(l) > 0 && l.data <= fimSem && l.data >= F.inicioPlano(st)).sort((a, b) => a.data < b.data ? -1 : 1);
+  return `${ui.juncao ? '<section class="card warnbox"><h3>Sincronização esperando você</h3><p>A nuvem do casal e este aparelho têm dados diferentes. Nada foi juntado ainda.</p><a class="btn pri" href="#sync">Revisar junção</a></section>' : ''}${resumoSemanaHTML()}
   ${window.FMV_EXTERNO && !(cloud && syncOn) ? (fbAtivo() ? '<section class="card warnbox"><h3>Sincronização do casal</h3><p>Entre com seu e-mail para ver e lançar os mesmos dados no celular do Vini e no seu.</p><a class="btn pri" href="#sync">Entrar</a></section>' : '<section class="card warnbox"><h3>Esta é a cópia fora do Claude</h3><p>Ela não sincroniza com o app do Claude nem entre celulares: o que for lançado aqui fica só neste aparelho.</p></section>') : ''}
-  ${p.lacunas.length ? `<section class="card warnbox"><h3>Faltam dados</h3><ul>${p.lacunas.map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
-  ${p.deficit.length ? `<section class="card badbox"><h3>O que explica o déficit de ${A(-p.livreApos)}</h3><ul class="plain">${p.deficit.slice(0, 8).map(d => `<li><span>${esc(d.nome)} · ${brDate(d.venc)}${d.atrasada ? ' · atrasada' : ''}</span><b>${A(d.valor)}</b></li>`).join('')}</ul></section>` : ''}
-  <section class="card"><h3>Recebido nesta semana <small>${brDate(p.ws)} a ${brDate(p.we)}</small></h3>
-   ${['Madu', 'Vini'].map(n => `<div class="kv"><span>${n}</span><b>${A(rec[n])}</b></div>${bar(rec[n], maxR, n === 'Madu' ? 'a' : 'b')}`).join('')}
-   <div class="kv"><span>A receber ${esc(p.H.rotulo)}</span><b>${A(p.totEsperadas)}</b></div>
-   ${p.esperadas.slice(0, 6).map(l => `<div class="li"><span>${esc(l.cliente || l.categoria)} · ${esc(l.pessoa)} · ${brDate(l.data)} ${l.status === 'parcial' ? '<span class="pill warn">parcial</span>' : ''}</span><b>${A(F.aReceber(l))}</b><button class="sm" data-act="receber" data-id="${esc(l.id)}">Recebido</button></div>`).join('')}
-   <div class="row"><a class="btn" href="#lancar">Lançar receitas</a><a class="btn" href="#semana">Ver a semana</a></div></section>
+  ${(() => { const lc = p.lacunas.filter(t => !/saldo inicial|próxima entrada/i.test(t)); return lc; })().length ? `<section class="card warnbox"><h3>Faltam dados</h3><ul>${p.lacunas.filter(t => !/saldo inicial|próxima entrada/i.test(t)).map(t => `<li>${esc(t)}</li>`).join('')}</ul></section>` : ''}
+  ${aRec.length ? `<section class="card"><h3>A receber até domingo</h3><p class="muted">Receitas previstas não entram no Resumo da semana. Toque em Recebido quando o dinheiro entrar.</p>
+      ${aRec.slice(0, 8).map(l => `<div class="li"><span>${esc(l.cliente || l.categoria)} · ${esc(l.pessoa)} · ${brDate(l.data)} ${l.status === 'parcial' ? '<span class="pill warn">parcial</span>' : ''}</span><b>${A(F.aReceber(l))}</b><button class="sm" data-act="receber" data-id="${esc(l.id)}">Recebido</button></div>`).join('')}
+   <div class="row"><a class="btn" href="#semana">Ver a semana</a></div></section>` : ''}
   <section class="card"><h3>Contas atrasadas <span class="pill ${p.atrasadas.length ? 'bad' : 'ok'}">${p.atrasadas.length}</span></h3>${vencLista(p.atrasadas)}
    <h3>Próximas ${esc(p.H.rotulo)}</h3>${vencLista(p.proximas) || '<p class="muted">Nada vence nesse período.</p>'}
    ${p.parcelas.length ? '<h3>Parcelas no período</h3>' + p.parcelas.map(x => `<div class="li"><span>${esc(x.plano.nome)} ${x.pa.n}/${x.plano.parcelas.length} · ${brDate(x.pa.venc)}</span><b>${A(x.pa.restante)}</b><button class="sm" data-act="pagarParcela" data-id="${esc(x.plano.id)}" data-n="${x.pa.n}">Pagar</button></div>`).join('') : ''}
@@ -1132,6 +1180,35 @@ function inicio() {
    ${p.metasAtivas.map(x => `<div class="li"><span>${esc(x.m.nome)}</span><b>${A(x.sg)}/sem</b></div>`).join('')}<a class="btn" href="#metas">Metas e reservas</a></section>
   ${lem.length ? `<section class="card"><h3>Avisos de vencimento</h3><p class="muted">Avisos aparecem aqui quando o app está aberto. Para avisos com o app fechado, exporte o calendário em Contas.</p>${lem.map(x => `<div class="li"><span>${x.tipo === 'atrasada' ? '⚠ ' : ''}${esc(x.v.comp.nome)} · ${x.tipo === 'hoje' ? 'vence hoje' : x.tipo === 'antes' ? 'vence em ' + x.dias + ' dia(s)' : 'atrasada desde ' + F.fmtBR(x.v.oc.venc)}</span></div>`).join('')}</section>` : ''}
   <section class="row big-actions"><a class="btn pri" href="#fechar">Fechar a semana</a><a class="btn" href="#relatorios">Relatórios</a></section>`;
+}
+const MESES_PT = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function rotuloSemana(de, ate) {
+  const [y1, m1, d1] = de.split('-').map(Number), [y2, m2, d2] = ate.split('-').map(Number);
+  if (y1 !== y2) return `${d1} de ${MESES_PT[m1 - 1]} de ${y1} a ${d2} de ${MESES_PT[m2 - 1]} de ${y2}`;
+  if (m1 !== m2) return `${d1} de ${MESES_PT[m1 - 1]} a ${d2} de ${MESES_PT[m2 - 1]} de ${y2}`;
+  return `${d1} a ${d2} de ${MESES_PT[m2 - 1]} de ${y2}`;
+}
+function resumoSemanaHTML() {
+  const r = F.resumoSemana(st, ui.resRef || hoje, hoje); const atual = !ui.resRef || F.weekStart(ui.resRef, st.settings.weekStart) === F.weekStart(hoje, st.settings.weekStart);
+  const div = ['Madu', 'Vini'].map(n => `${n} ${A(r.recebido[n])}`).join(' · ') + (r.recebido.Casal ? ` · Casal ${A(r.recebido.Casal)}` : '');
+  return `<section class="hero resumo"><h2 class="rs-t">Resumo da semana</h2>
+  <div class="rs-nav"><button class="rs-seta" data-act="resSem" data-v="-1" aria-label="Semana anterior">‹</button><span>${esc(rotuloSemana(r.de, r.ate))}${atual ? '' : ''}</span><button class="rs-seta" data-act="resSem" data-v="1" aria-label="Próxima semana">›</button></div>
+  ${atual ? '' : '<p class="rs-volta"><button class="linkbtn" data-act="resSem" data-v="0">Voltar para esta semana</button></p>'}
+  <div class="rs-grid">
+   <div class="rs-box"><div class="rs-h"><i class="rs-ic in">↓</i>Recebido na semana</div><b class="rs-v" id="rsRec">${A(r.recebido.total)}</b><small>${esc(div)}</small></div>
+   <button class="rs-box rs-tap" data-act="contasSem"><div class="rs-h"><i class="rs-ic out">↑</i>Gastos da semana</div><b class="rs-v" id="rsGas">${A(r.gastos)}</b><small>Pago ${A(r.pago)} · A pagar ${A(r.falta)}</small></button>
+   <div class="rs-box"><div class="rs-h"><i class="rs-ic sal">⚖</i>Saldo da semana</div><b class="rs-v ${r.saldo < 0 ? 'neg' : ''}" id="rsSal">${A(r.saldo)}</b><small>Recebido − gastos da semana</small></div>
+  </div>
+  <div class="rs-acts"><button class="btn pri" data-act="lancReceita">+ Lançar receita</button><button class="btn rs-ghost" data-act="contasSem">Ver contas da semana</button></div></section>`;
+}
+function contasSemHTML() {
+  const r = F.resumoSemana(st, ui.resRef || hoje, hoje);
+  const linha = (x, pago) => `<div class="li"><span>${esc(x.nome)} · ${brDate(x.data)}${x.guardado ? ' <span class="pill">guardado</span>' : ''}${x.atrasada ? ' <span class="pill bad">atrasada</span>' : ''}</span><b>${A(x.valor)}</b>${pago ? '' :
+    x.oc ? `<button class="sm" data-act="oc" data-id="${esc(x.oc.id)}">Pagar</button>` : x.plano ? `<button class="sm" data-act="pagarParcela" data-id="${esc(x.plano.id)}" data-n="${x.pa.n}">Pagar</button>` : `<button class="sm" data-act="marcarPago" data-id="${esc(x.l.id)}">Marcar pago</button>`}</div>`;
+  return `<div data-res="1"><h3>Contas da semana</h3><p class="muted">${esc(rotuloSemana(r.de, r.ate))}</p>
+  <h4>Ainda a pagar <b>${A(r.falta)}</b></h4>${r.aPagar.length ? r.aPagar.map(x => linha(x, false)).join('') : '<p class="muted">Nada a pagar nesta semana.</p>'}
+  <h4>Já pago <b>${A(r.pago)}</b></h4>${r.pagos.length ? r.pagos.map(x => linha(x, true)).join('') : '<p class="muted">Nenhum pagamento nesta semana.</p>'}
+  <div class="kv tot"><span>Gastos da semana</span><b>${A(r.gastos)}</b></div><button data-act="fechar">Fechar</button></div>`;
 }
 function vencLista(arr) {
   return arr.map(v => `<div class="li"><span>${esc(v.comp.nome)} · ${brDate(v.oc.venc)} ${pill(v.status)}${v.oc.estimado && v.oc.valor !== null ? ' <span class="pill">estimado</span>' : ''}</span><b>${v.oc.valor === null ? '—' : A(v.restante)}</b><button class="sm" data-act="oc" data-id="${esc(v.oc.id)}">Abrir</button></div>`).join('');
@@ -1775,6 +1852,10 @@ const act = {
   semanasRec: e => { ui.recAberta = ui.recAberta === e.dataset.id ? null : e.dataset.id; render(); },
   ctab: e => { ui.contasTab = e.dataset.v; render(); },
   mtab: e => { ui.metasTab = e.dataset.v; render(); },
+  resSem: e => { const v = +e.dataset.v; if (!v) { ui.resRef = null; return render(); } const ws = F.weekStart(ui.resRef || hoje, st.settings.weekStart); const nv = F.addDays(ws, 7 * v);
+    if (F.addDays(nv, 6) < F.inicioPlano(st)) return toast('O planejamento começa em ' + anoMin()); ui.resRef = nv; render(); },
+  contasSem: () => sheet(contasSemHTML()),
+  lancReceita: () => { ui.lancTab = 'receitas'; location.hash = '#lancar'; },
   quitar: e => { const m = F.byId(st.meta, e.dataset.id); const p = F.progressoMeta(st, m);
     sheet(`<h3>Marcar como quitada: ${esc(m.nome)}</h3><p>Pagamentos lançados: <b>${A(m.tipo === 'reserva' ? p.s.saldo : p.s.confirmado, m.moeda)}</b> de ${A(m.alvo, m.moeda)}. Falta ${A(p.falta, m.moeda)}.</p><p class="muted">O app registra essa diferença como “quitada sem lançamento”, fora do caixa: não mexe no saldo das contas, nos gastos nem no guardado. Ela aparece no histórico da meta e pode ser excluída depois.</p><label>Data da quitação<input id="qd" type="date" value="${esc(F.ultimoPagamentoMeta(st, m) || hoje)}"></label><div class="row"><button class="pri" data-act="quitarOk" data-id="${esc(m.id)}">Marcar como quitada</button><button data-act="fechar">Cancelar</button></div>`); },
   quitarOk: e => { const d = document.getElementById('qd').value || hoje; if (F.quitarMeta(st, e.dataset.id, d)) { closeSheet(); save(); toast('Meta quitada: foi para Concluídas'); } },
