@@ -1048,7 +1048,7 @@ const AJUDA = [
   { t: 'Criar uma conta que se repete', k: 'repetir recorrente fixa mensal semanal todo mes conta optus aluguel automatica', p: 'Lançar › Gastos › campo Repetir: escolha Toda semana, Todo mês no mesmo dia, A cada 3 meses ou Personalizado. Cada vencimento entra como A pagar na semana dele.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar com repetição' },
   { t: 'Ver, pausar ou editar contas recorrentes', k: 'recorrente conta pausar retomar editar repetir fixa', p: 'Contas › Contas recorrentes: Editar, Pausar/Retomar ou Ver semanas.', ir: { h: '#contas', ctab: 'rec' }, b: 'Abrir contas recorrentes' },
   { t: 'Pagar uma conta', k: 'pagar conta boleto vencimento fatura quitar', p: 'Lançar › Pagar conta, ou Início › Gastos da semana › Marcar pago / Pagar.', ir: { h: '#lancar', lanc: 'pagamento' }, b: 'Abrir Pagar conta' },
-  { t: 'Dizer quem pagou (pagamento pessoal)', k: 'pago por pagou pessoal conjunta conta conjunta madu vinicius', p: 'O padrão é Os dois (conta conjunta). Se saiu do dinheiro de um só, mude o campo Pago por no Lançar ou em Editar.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Abrir Lançar' },
+  { t: 'Dizer quem pagou (pagamento pessoal)', k: 'pago por pagou pessoal conjunta conta conjunta madu vinicius nfs reserva pago com reserva abater descontar', p: 'O padrão é Os dois (conta conjunta). Se saiu do dinheiro de um só, mude o campo Pago por no Lançar ou em Editar. Pago por NFS desconta da reserva NFS. Para pagar com a Reserva Geral, marque a caixa Pago com reserva.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Abrir Lançar' },
   { t: 'Editar, excluir ou mudar de semana um lançamento', k: 'editar alterar corrigir excluir apagar mover semana lancamento', p: 'Início › Gastos da semana › Editar, ou Mais › Lançamentos e toque no lançamento. Excluir pede um segundo toque; Mover leva para a semana anterior ou a próxima.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
   { t: 'Ver os gastos da semana', k: 'semana gastos resumo quanto gastei pago a pagar saldo', p: 'Início › Resumo da semana. Use as setas para trocar de semana e toque em Gastos para ver a lista.', ir: { h: '#inicio' }, b: 'Abrir Início' },
   { t: 'Ver o que recebemos na semana', k: 'recebido semana receitas entrou', p: 'Início › toque no card Recebido na semana.', ir: { h: '#inicio' }, b: 'Abrir Início' },
@@ -1401,7 +1401,11 @@ function seloAutor(por) { return por === 'Madu' || por === 'Vini' ? `<span class
 function autorLinha(l) { const a = F.autoria(l); const ed = a.acoes.filter(x => x.acao === 'editado').pop(); const outro = (ed && ed.quem !== a.por ? ` · editado por ${esc(nomePerfil(ed.quem))}` : '') + (l.tipo !== 'receita' && l.pagoPor ? ` · pago por ${esc(nomePerfil(l.pagoPor))}` : '');
   return `<span class="por">${avatar(a.por, 'sm')}${a.por ? 'Lançado por ' + esc(nomePerfil(a.por)) : 'Sem autor'}${outro}</span>`; }
 // Pago por: padrão = os dois (conta conjunta); só muda quando saiu do dinheiro pessoal de alguém.
-function pagoPorSel(id, v) { const P = perfis(); return `<label>Pago por<select id="${id}">${opt([['', 'Os dois (conta conjunta)'], ['Madu', P.Madu.nome], ['Vini', P.Vini.nome]], v || '')}</select></label>`; }
+function pagoPorSel(id, v) { const P = perfis(); return `<label>Pago por<select id="${id}">${opt([['', 'Os dois (conta conjunta)'], ['Madu', P.Madu.nome], ['Vini', P.Vini.nome], ['NFS', 'NFS']], v || '')}</select></label>`; }
+// Pago com reserva: caixa de seleção. Marcada = desconta da Reserva Geral. Pago por NFS = desconta da reserva NFS (Madu, 16/12/2026).
+function resNFS() { const m = F.byId(st.meta, 'reserva-nfs'); return m && m.tipo === 'reserva' ? m : null; }
+function resCheck(id, marcado) { const g = reservaGeral(); return g ? `<label class="ck"><input type="checkbox" id="${id}"${marcado ? ' checked' : ''}><span>Pago com reserva <small class="muted">· desconta da ${esc(g.nome)}</small></span></label>` : ''; }
+function fonteDoForm(ppId, ckId) { const n = resNFS(); if (val(ppId) === 'NFS' && n) return n.id; const c = document.getElementById(ckId); const g = reservaGeral(); return c && c.checked && g ? g.id : null; }
 function escolherPerfilHTML() { const p = perfis();
   return `<div class="quem-box"><b>Quem está lançando neste aparelho?</b><div class="row">${['Madu', 'Vini'].map(k => `<button data-act="perfilAqui" data-v="${k}">${avatar(k, 'sm')} ${esc(p[k].nome)}</button>`).join('')}</div><p class="muted">Fica salvo só neste aparelho. Dá para trocar em Mais › Perfis.</p></div>`; }
 const opt = (arr, sel) => arr.map(v => Array.isArray(v) ? `<option value="${esc(v[0])}"${v[0] === sel ? ' selected' : ''}>${esc(v[1])}</option>` : `<option${v === sel ? ' selected' : ''}>${esc(v)}</option>`).join('');
@@ -1589,7 +1593,7 @@ function formGasto(l) {
   ${l.id ? '' : `<label>Repetir<select id="grep">${opt([['', 'Não repetir'], ['semanal', 'Toda semana'], ['quinzenal', 'A cada 14 dias'], ['mensal', 'Todo mês no mesmo dia'], ['trimestral', 'A cada 3 meses'], ['custom', 'Personalizado…']], '')}</select></label>
   <div id="grepc" class="row" hidden><label>A cada<input id="grn" inputmode="numeric" value="2"></label><label>Unidade<select id="gru">${opt([['d', 'dias'], ['s', 'semanas'], ['m', 'meses']], 's')}</select></label></div>
   <p class="muted" id="grepv"></p>`}
-  <div class="row"><label>Situação<select id="gs">${opt([['pago', 'Pago'], ['pendente', 'Pendente']], l.status || 'pago')}</select></label>${pagoPorSel('gpp', l.pagoPor)}<label>Pago com reserva<select id="gres">${metaOpts(l.fonteMetaId || '', ['reserva', 'compra'])}</select></label></div>
+  <div class="row"><label>Situação<select id="gs">${opt([['pago', 'Pago'], ['pendente', 'Pendente']], l.status || 'pago')}</select></label>${pagoPorSel('gpp', l.pagoPor)}</div>${resCheck('gres', false)}<p class="muted nfs-n" hidden>Pago por NFS desconta da reserva NFS.</p>
   <button class="pri" data-act="salvarGasto">Salvar gasto</button>`;
 }
 
@@ -1663,7 +1667,7 @@ function ocSheet(id) {
   <div class="row"><button data-act="ocValSo" data-id="${esc(o.id)}">Só esta semana</button><button data-act="ocValProx" data-id="${esc(o.id)}">Esta semana e as próximas</button></div>
   <h4>Registrar pagamento</h4><div class="row"><label>Valor<input id="pv" inputmode="decimal" value="${o.valor !== null ? esc((F.restanteOc(st, o, hoje) / 100).toFixed(2).replace('.', ',')) : ''}"></label><label>Data${dateIn('pd')}</label><label>Conta<select id="pc">${opt([''].concat(st.settings.contas), c.forma || '')}</select></label></div>
   <div class="row"><label>Moeda<select id="pm">${opt(['AUD', 'BRL'], c.moeda)}</select></label><label>Se BRL: pago em AUD<input id="paud" inputmode="decimal"></label><label>Câmbio<input id="pcam" inputmode="decimal"></label><label>Taxa AUD<input id="ptx" inputmode="decimal"></label></div>
-  <div class="row">${pagoPorSel('ppp', '')}<label>Pago com reserva<select id="pres">${metaOpts('', ['reserva', 'compra'])}</select></label></div>
+  <div class="row">${pagoPorSel('ppp', '')}</div>${resCheck('pres', false)}<p class="muted nfs-n" hidden>Pago por NFS desconta da reserva NFS.</p>
   <div class="row"><button class="pri" data-act="pagarOc" data-id="${esc(o.id)}">${s === 'debito-a-confirmar' ? 'Confirmar débito' : 'Pagar'}</button></div>
   <h4>Reagendar</h4><div class="row"><label>Nova data${dateIn('rd', F.addDays(o.venc, 7))}</label><label>Motivo<input id="rm"></label><button data-act="reag" data-id="${esc(o.id)}">Reagendar</button></div>
   ${pags.length ? `<h4>Pagamentos</h4>${linhasLanc(pags)}` : ''}${o.hist.length ? `<h4>Histórico</h4><ul>${o.hist.map(h => `<li>${esc(h.em)} · ${esc(h.acao)} ${h.valor !== undefined ? A(h.valor, h.moeda) : ''} ${h.de ? esc(F.fmtBR(h.de)) + ' → ' + esc(F.fmtBR(h.para)) : ''}</li>`).join('')}</ul>` : ''}
@@ -2297,7 +2301,7 @@ const act = {
   salvarGasto: () => {
     const v = money('gv'); if (!v) return toast('Informe o valor'); const moeda = val('gm');
     const l = F.addLanc(st, { tipo: 'despesa', data: val('gd') || hoje, categoria: val('gc'), pessoa: 'Casal', conta: val('gconta'), descricao: val('gdesc'), moeda, valor: v, status: val('gs'),
-      realizado: val('gs') === 'pago' ? v : 0, pagoPor: val('gpp') || null, fonteMetaId: val('gres') || null, aud: moeda !== 'AUD' ? money('gaud') : null, cambio: moeda !== 'AUD' && val('gcam') ? parseFloat(val('gcam').replace(',', '.')) : null, taxa: money('gtx') || 0 });
+      realizado: val('gs') === 'pago' ? v : 0, pagoPor: val('gpp') || null, fonteMetaId: fonteDoForm('gpp', 'gres'), aud: moeda !== 'AUD' ? money('gaud') : null, cambio: moeda !== 'AUD' && val('gcam') ? parseFloat(val('gcam').replace(',', '.')) : null, taxa: money('gtx') || 0 });
     if (moeda !== 'AUD' && l.aud === null) { if (l.cambio) l.aud = Math.round(v / l.cambio) + (l.taxa || 0); else l.flags.push('Em ' + moeda + ' sem cotação: fora dos totais em AUD'); }
     if ((ui.recNovos || []).length) { const recs = ui.recNovos; ui.recNovos = []; anexarRecibos(l, recs).then(() => { salvarQuieto(); pumpRecibos(); }).catch(e => toast('O gasto foi salvo, mas o recibo não: ' + e.message)); }
     const fr = document.getElementById('grep') ? freqDoForm() : '';
@@ -2316,7 +2320,7 @@ const act = {
   pagarOc: e => {
     const v = money('pv'); if (!v) return toast('Informe o valor'); const m = val('pm');
     const aud = m !== 'AUD' ? money('paud') : undefined; const cam = val('pcam') ? parseFloat(val('pcam').replace(',', '.')) : null;
-    F.pagarOc(st, e.dataset.id, { valor: v, data: val('pd'), conta: val('pc'), moeda: m, aud: aud === undefined ? undefined : (aud !== null ? aud : (cam ? Math.round(v / cam) + (money('ptx') || 0) : null)), cambio: cam, taxa: money('ptx') || 0, fonteMetaId: val('pres') || null, pagoPor: val('ppp') || null });
+    F.pagarOc(st, e.dataset.id, { valor: v, data: val('pd'), conta: val('pc'), moeda: m, aud: aud === undefined ? undefined : (aud !== null ? aud : (cam ? Math.round(v / cam) + (money('ptx') || 0) : null)), cambio: cam, taxa: money('ptx') || 0, fonteMetaId: fonteDoForm('ppp', 'pres'), pagoPor: val('ppp') || null });
     save(); sheet(ocSheet(e.dataset.id)); toast('Pagamento registrado');
   },
   reag: e => { F.reagendarOc(st, e.dataset.id, val('rd'), val('rm')); save(); closeSheet(); toast('Reagendada'); },
@@ -2500,6 +2504,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'recq') { ui.recF = ui.recF || {}; ui.recF.q = e.target.value; const d = document.getElementById('reclig'); if (d) d.innerHTML = recLigadosHTML(); carregarAvulsos(); }
   if (e.target.id === 'rbq') { ui.recBusca = e.target.value; const r = document.getElementById('rblist'); if (r) r.innerHTML = escolherLancHTML(); } if (e.target.id === 'ajq' || e.target.id === 'ajq2') { ui.ajq = e.target.value; const r = document.getElementById(e.target.id === 'ajq' ? 'ajres' : 'ajres2'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'gpp' || e.target.id === 'ppp') { const nfs = e.target.value === 'NFS'; const sc = e.target.closest('.in, section') || document; const n = sc.querySelector('.nfs-n'); if (n) n.hidden = !nfs; const ck = sc.querySelector('#gres, #pres'); if (ck) { ck.disabled = nfs; if (nfs) ck.checked = false; } }
   const t = e.target;
   if (t.dataset.l !== undefined && t.dataset.f === 'status') { lerLote(); render(); }
   if (t.id === 'gm') { $('#brl').hidden = t.value === 'AUD'; }
@@ -2536,7 +2541,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '2a44668375'; window.FMV_VER_DATA = '16/12/2026 09:47';
+<script>window.FMV_VER = '9904c510a0'; window.FMV_VER_DATA = '16/12/2026 10:59';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
