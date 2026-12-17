@@ -137,6 +137,7 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .chip.quem{display:inline-flex;align-items:center;text-align:left}.chip.quem small{display:block;font-weight:700;color:inherit}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.pp-l{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);border-radius:0;padding:10px 0;color:inherit;font:inherit}.pp-l>span{display:inline-block}.pp-l>span small{display:block;color:var(--mut)}.pp-l>b{float:right}.pp-l .bar{margin-top:6px}.pp-niv{margin:12px 0}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -1048,7 +1049,7 @@ const AJUDA = [
   { t: 'Criar uma conta que se repete', k: 'repetir recorrente fixa mensal semanal todo mes conta optus aluguel automatica', p: 'Lançar › Gastos › campo Repetir: escolha Toda semana, Todo mês no mesmo dia, A cada 3 meses ou Personalizado. Cada vencimento entra como A pagar na semana dele.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar com repetição' },
   { t: 'Ver, pausar ou editar contas recorrentes', k: 'recorrente conta pausar retomar editar repetir fixa', p: 'Contas › Contas recorrentes: Editar, Pausar/Retomar ou Ver semanas.', ir: { h: '#contas', ctab: 'rec' }, b: 'Abrir contas recorrentes' },
   { t: 'Pagar uma conta', k: 'pagar conta boleto vencimento fatura quitar', p: 'Lançar › Pagar conta, ou Início › Gastos da semana › Marcar pago / Pagar.', ir: { h: '#lancar', lanc: 'pagamento' }, b: 'Abrir Pagar conta' },
-  { t: 'Ver tudo que foi pago por NFS (ou por um de vocês)', k: 'nfs pago por filtro total quanto saiu conta servico vinicius madu conjunta', p: 'Mais › Lançamentos. No campo Pago por, escolha NFS (ou Madu, Vinícius, Os dois). A lista mostra só esses gastos e o total em A$. Para um mês, escolha o mês e toque em Filtrar.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
+  { t: 'Ver tudo que foi pago por NFS, Madu, Vinícius ou os dois', k: 'nfs pago por filtro total quanto saiu conta servico vinicius madu conjunta ano mes dia relatorio', p: 'Mais › Pago por. Toque em quem pagou (Os dois, Madu, Vinícius ou NFS) e escolha Ano, Mês ou Dia. As setas trocam o período; tocar num mês ou dia abre o detalhe. Mostra o total, mês a mês ou dia a dia, por categoria e cada gasto. Também dá para filtrar em Mais › Lançamentos, campo Pago por.', ir: { h: '#pagopor' }, b: 'Abrir Pago por' },
   { t: 'Dizer quem pagou (pagamento pessoal)', k: 'pago por pagou pessoal conjunta conta conjunta madu vinicius nfs servico pago com reserva abater descontar', p: 'O padrão é Os dois (conta conjunta). Se saiu do dinheiro de um só, mude o campo Pago por no Lançar ou em Editar. NFS é só uma marcação (dinheiro do serviço do Vinícius) e não mexe em nenhuma reserva. Para pagar com a Reserva Geral, marque a caixa Pago com reserva.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Abrir Lançar' },
   { t: 'Editar, excluir ou mudar de semana um lançamento', k: 'editar alterar corrigir excluir apagar mover semana lancamento', p: 'Início › Gastos da semana › Editar, ou Mais › Lançamentos e toque no lançamento. Excluir pede um segundo toque; Mover leva para a semana anterior ou a próxima.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
   { t: 'Ver os gastos da semana', k: 'semana gastos resumo quanto gastei pago a pagar saldo', p: 'Início › Resumo da semana. Use as setas para trocar de semana e toque em Gastos para ver a lista.', ir: { h: '#inicio' }, b: 'Abrir Início' },
@@ -1441,7 +1442,7 @@ async function baixar(nome, texto, tipo) {
 }
 
 /* ---------- telas ---------- */
-const VIEWS = { invest, recibos: recibosView, ajuda, perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
+const VIEWS = { pagopor: pagoPorView, invest, recibos: recibosView, ajuda, perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.setAtor(perfilAtivo()); F.gerarOcorrencias(st, hoje);
   if (ui.resRef) { const fim = F.addDays(F.weekStart(ui.resRef, st.settings.weekStart), 6); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
@@ -1450,7 +1451,7 @@ function render() {
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   if (v === 'lancar' && ui.ultimaTela !== 'lancar') { ui.lancTab = ui.lancProx || 'gasto'; ui.lancProx = null; } ui.ultimaTela = v;
   $('#main').innerHTML = fn();
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda', 'recibos', 'invest'].includes(v) ? 'mais' : v)));
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda', 'recibos', 'invest', 'pagopor'].includes(v) ? 'mais' : v)));
   const demo = st.lanc.some(l => l.origem === 'demo' && !l.del);
   $('#demo').hidden = !demo; badge();
 }
@@ -1918,7 +1919,7 @@ function fotoPequena(file) { return new Promise((ok, erro) => { const r = new Fi
   c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, t, t); ok(c.toDataURL('image/jpeg', 0.8)); }; img.src = r.result; }; r.readAsDataURL(file); }); }
 function mais() {
   const links = [['#fechar', 'Fechamento semanal', 'Cinco passos para conferir a semana'], ['#semana', 'Visão da semana', 'Tudo de segunda a domingo'], ['#relatorios', 'Relatórios', 'Planejado × realizado, por pessoa e categoria'],
-    ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#recibos', 'Recibos e comprovantes', 'Fotos e PDFs anexados às compras'], ['#invest', 'Investimentos', 'Reservas em A$, R$ e US$, câmbio, juros e nossos investimentos'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
+    ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#pagopor', 'Pago por', 'Tudo que Os dois, Madu, Vinícius ou NFS pagaram, por ano, mês e dia'], ['#recibos', 'Recibos e comprovantes', 'Fotos e PDFs anexados às compras'], ['#invest', 'Investimentos', 'Reservas em A$, R$ e US$, câmbio, juros e nossos investimentos'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
     ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#perfis', 'Perfis', 'Nome e foto de Madu e Vinícius'], ['#ajuda', 'Ajuda', 'O que você quer fazer? Busque e vá direto para a tela'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
   return `<section class="card">${links.map(([h, t, s]) => `<a class="menu" href="${h}"><b>${t}</b><span>${s}</span></a>`).join('')}</section>
   <p class="muted" id="versaoApp" style="text-align:center">${window.FMV_VER ? `Versão ${esc(window.FMV_VER_DATA || '')} · ${esc(window.FMV_VER)}` : 'Versão do Claude'}</p>`;
@@ -2205,6 +2206,46 @@ function invForm(x) {
   <div class="row"><button class="pri" data-act="invSalvar" data-id="${esc(x.id || '')}">Salvar</button>${x.id ? `<button class="danger" data-act="invExcluir" data-id="${esc(x.id)}">Excluir</button>` : ''}</div>
   ${x.hist && x.hist.length ? `<h4>Histórico</h4><ul>${x.hist.map(h => `<li>${brDate(h.em)} · ${esc(h.acao)}${h.valor ? ' ' + A(h.valor, x.moeda) : ''}${h.para !== undefined ? ' ' + A(h.de, x.moeda) + ' → ' + A(h.para, x.moeda) : ''}${h.quem ? ' · ' + esc(nomePerfil(h.quem)) : ''}</li>`).join('')}</ul>` : ''}`;
 }
+/* ---------- Pago por (Mais › Pago por) — Madu 17/12/2026 ----------
+   Só gastos (despesa/parcela) não excluídos. 'dois' = pagoPor vazio (conta conjunta). NFS é só marcação. */
+const PP_QUEM = [['dois', 'Os dois'], ['Madu', null], ['Vini', null], ['NFS', 'NFS']];
+function ppRot(k) { return k === 'dois' ? 'Os dois' : k === 'NFS' ? 'NFS' : nomePerfil(k); }
+function ppDe(l) { return l.pagoPor === 'Madu' || l.pagoPor === 'Vini' || l.pagoPor === 'NFS' ? l.pagoPor : 'dois'; }
+function ppIntervalo(nivel, ref) {
+  if (nivel === 'ano') return [ref.slice(0, 4) + '-01-01', ref.slice(0, 4) + '-12-31'];
+  if (nivel === 'mes') return [ref.slice(0, 7) + '-01', F.addDays(F.addMonths(ref.slice(0, 7) + '-01', 1), -1)];
+  return [ref, ref];
+}
+function ppRotPeriodo(nivel, ref) { return nivel === 'ano' ? ref.slice(0, 4) : nivel === 'mes' ? F.nomeMes(ref.slice(0, 7)) : dia(ref) + '/' + ref.slice(0, 4); }
+function pagoPorView() {
+  const s = ui.pp || (ui.pp = { quem: 'NFS', nivel: 'mes', ref: hoje }); const [de, ate] = ppIntervalo(s.nivel, s.ref);
+  const G = F.live(st.lanc).filter(l => (l.tipo === 'despesa' || l.tipo === 'parcela') && l.status !== 'cancelado' && l.data >= de && l.data <= ate);
+  const val = l => F.realAUD(l); const tot = {}; for (const [k] of PP_QUEM) tot[k] = 0; let semCot = 0;
+  for (const l of G) { const v = val(l); if (v === null) { if (ppDe(l) === s.quem) semCot++; continue; } tot[ppDe(l)] += v; }
+  const L = G.filter(l => ppDe(l) === s.quem).sort((a, b) => a.data < b.data ? 1 : a.data > b.data ? -1 : 0);
+  const quemChips = PP_QUEM.map(([k]) => `<button class="chip quem${s.quem === k ? ' on' : ''}" data-act="ppQuem" data-v="${k}">${k === 'Madu' || k === 'Vini' ? avatar(k, 'sm') : ''}<span>${esc(ppRot(k))}<small>${A(tot[k])}</small></span></button>`).join('');
+  const nivChips = [['ano', 'Ano'], ['mes', 'Mês'], ['dia', 'Dia']].map(([k, n]) => `<button class="${s.nivel === k ? 'on' : ''}" data-act="ppNivel" data-v="${k}">${n}</button>`).join('');
+  // Quebra: ano → meses; mês → dias; dia → só a lista
+  let quebra = '';
+  if (s.nivel !== 'dia') {
+    const grp = new Map(); for (const l of L) { const k = s.nivel === 'ano' ? l.data.slice(0, 7) : l.data; const g = grp.get(k) || { v: 0, n: 0 }; g.v += val(l) || 0; g.n++; grp.set(k, g); }
+    const ks = [...grp.keys()].sort().reverse(); const mx = Math.max(1, ...[...grp.values()].map(g => g.v));
+    quebra = `<section class="card"><h3>${s.nivel === 'ano' ? 'Mês a mês' : 'Dia a dia'}</h3>${ks.length ? ks.map(k => { const g = grp.get(k);
+      return `<button class="pp-l" data-act="ppAbrir" data-v="${k.length === 7 ? k + '-01' : k}" data-n="${s.nivel === 'ano' ? 'mes' : 'dia'}"><span>${esc(s.nivel === 'ano' ? F.nomeMes(k) : dia(k))} <small>${g.n} gasto(s)</small></span><b>${A(g.v)} ›</b>${bar(g.v, mx, 'a')}</button>`; }).join('') : '<p class="muted">Nada neste período.</p>'}</section>`;
+  }
+  const cat = new Map(); for (const l of L) cat.set(l.categoria || 'Sem categoria', (cat.get(l.categoria || 'Sem categoria') || 0) + (val(l) || 0));
+  const cats = [...cat.entries()].sort((a, b) => b[1] - a[1]); const mxc = Math.max(1, ...cats.map(c => c[1]));
+  return `<section class="card"><h2>Pago por</h2><p class="muted">Todos os gastos de quem pagou: Os dois (conta conjunta), ${esc(nomePerfil('Madu'))}, ${esc(nomePerfil('Vini'))} ou NFS. O valor em cada botão é o total do período escolhido.</p>
+   <div class="chips quem-chips">${quemChips}</div>
+   <div class="tabs pp-niv">${nivChips}</div>
+   <div class="row nav"><button data-act="ppSeta" data-v="-1" aria-label="Anterior">‹</button><h3 style="text-align:center;flex:1;margin:0">${esc(ppRotPeriodo(s.nivel, s.ref))}</h3><button data-act="ppSeta" data-v="1" aria-label="Próximo">›</button></div>
+   ${s.nivel === 'dia' ? `<label>Escolher o dia<input id="ppdia" type="date" value="${esc(s.ref)}"></label>` : ''}
+   <div class="kv tot"><span>Total pago por ${esc(ppRot(s.quem))}</span><b>${A(tot[s.quem])}</b></div>
+   <p class="muted">${L.length} gasto(s)${semCot ? ` · ${semCot} em R$ sem valor em A$ (fora do total)` : ''}.</p></section>
+  ${quebra}
+  ${cats.length ? `<section class="card"><h3>Por categoria</h3>${cats.map(([c, v]) => `<div class="kv"><span>${esc(c)}</span><b>${A(v)}</b></div>${bar(v, mxc, 'a')}`).join('')}</section>` : ''}
+  <section class="card"><h3>Cada gasto</h3>${L.length ? linhasLanc(L.slice(0, 300), true) + (L.length > 300 ? '<p class="muted">Mostrando 300. Escolha um período menor.</p>' : '') : '<p class="muted">Nenhum gasto pago por ' + esc(ppRot(s.quem)) + ' neste período.</p>'}<p class="muted">Toque num gasto para editar ou mudar o Pago por.</p></section>`;
+}
 function guardado() {
   const g = reservaGeral(); const R = F.live(st.meta).filter(m => m.tipo === 'reserva' && (!g || m.id !== g.id));
   const sg = g ? F.saldoMeta(st, g) : null;
@@ -2375,6 +2416,10 @@ const act = {
   filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), pp: val('fpp'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
   limparFiltro: () => { ui.filtro = { q: '', mes: '', tipo: '', conferir: false }; render(); },
   buscaAbrir: () => { sheet(`<h3>O que você quer fazer?</h3><input id="ajq2" type="search" placeholder="Ex.: foto de perfil, lançar um gasto, backup" value="${esc(ui.ajq || '')}" autocomplete="off" aria-label="O que você quer fazer?"><div id="ajres2">${ajudaRes(ui.ajq || '')}</div>`); const i = document.getElementById('ajq2'); if (i) { i.focus(); i.select(); } },
+  ppQuem: e => { ui.pp.quem = e.dataset.v; render(); },
+  ppNivel: e => { ui.pp.nivel = e.dataset.v; render(); },
+  ppSeta: e => { const s = ui.pp, n = +e.dataset.v; s.ref = s.nivel === 'ano' ? F.addMonths(s.ref.slice(0, 4) + '-01-01', 12 * n) : s.nivel === 'mes' ? F.addMonths(s.ref.slice(0, 7) + '-01', n) : F.addDays(s.ref, n); render(); },
+  ppAbrir: e => { ui.pp.nivel = e.dataset.n; ui.pp.ref = e.dataset.v; render(); scrollTo(0, 0); },
   itab: e => { ui.itab = e.dataset.v; render(); },
   ipais: e => { ui.ipais = e.dataset.v; render(); },
   mercAtualizar: () => { merc.em = null; buscarMercado(); },
@@ -2509,6 +2554,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'recq') { ui.recF = ui.recF || {}; ui.recF.q = e.target.value; const d = document.getElementById('reclig'); if (d) d.innerHTML = recLigadosHTML(); carregarAvulsos(); }
   if (e.target.id === 'rbq') { ui.recBusca = e.target.value; const r = document.getElementById('rblist'); if (r) r.innerHTML = escolherLancHTML(); } if (e.target.id === 'ajq' || e.target.id === 'ajq2') { ui.ajq = e.target.value; const r = document.getElementById(e.target.id === 'ajq' ? 'ajres' : 'ajres2'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'ppdia' && e.target.value) { ui.pp.ref = e.target.value; render(); return; }
   if (e.target.id === 'fpp') { ui.filtro = Object.assign({}, ui.filtro, { pp: e.target.value }); render(); return; }
   const t = e.target;
   if (t.dataset.l !== undefined && t.dataset.f === 'status') { lerLote(); render(); }
@@ -2546,7 +2592,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'e03d51d743'; window.FMV_VER_DATA = '18/12/2026 01:03';
+<script>window.FMV_VER = '3972a538f5'; window.FMV_VER_DATA = '18/12/2026 01:07';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
