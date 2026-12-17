@@ -1048,6 +1048,7 @@ const AJUDA = [
   { t: 'Criar uma conta que se repete', k: 'repetir recorrente fixa mensal semanal todo mes conta optus aluguel automatica', p: 'Lançar › Gastos › campo Repetir: escolha Toda semana, Todo mês no mesmo dia, A cada 3 meses ou Personalizado. Cada vencimento entra como A pagar na semana dele.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Lançar com repetição' },
   { t: 'Ver, pausar ou editar contas recorrentes', k: 'recorrente conta pausar retomar editar repetir fixa', p: 'Contas › Contas recorrentes: Editar, Pausar/Retomar ou Ver semanas.', ir: { h: '#contas', ctab: 'rec' }, b: 'Abrir contas recorrentes' },
   { t: 'Pagar uma conta', k: 'pagar conta boleto vencimento fatura quitar', p: 'Lançar › Pagar conta, ou Início › Gastos da semana › Marcar pago / Pagar.', ir: { h: '#lancar', lanc: 'pagamento' }, b: 'Abrir Pagar conta' },
+  { t: 'Ver tudo que foi pago por NFS (ou por um de vocês)', k: 'nfs pago por filtro total quanto saiu conta servico vinicius madu conjunta', p: 'Mais › Lançamentos. No campo Pago por, escolha NFS (ou Madu, Vinícius, Os dois). A lista mostra só esses gastos e o total em A$. Para um mês, escolha o mês e toque em Filtrar.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
   { t: 'Dizer quem pagou (pagamento pessoal)', k: 'pago por pagou pessoal conjunta conta conjunta madu vinicius nfs servico pago com reserva abater descontar', p: 'O padrão é Os dois (conta conjunta). Se saiu do dinheiro de um só, mude o campo Pago por no Lançar ou em Editar. NFS é só uma marcação (dinheiro do serviço do Vinícius) e não mexe em nenhuma reserva. Para pagar com a Reserva Geral, marque a caixa Pago com reserva.', ir: { h: '#lancar', lanc: 'gasto' }, b: 'Abrir Lançar' },
   { t: 'Editar, excluir ou mudar de semana um lançamento', k: 'editar alterar corrigir excluir apagar mover semana lancamento', p: 'Início › Gastos da semana › Editar, ou Mais › Lançamentos e toque no lançamento. Excluir pede um segundo toque; Mover leva para a semana anterior ou a próxima.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
   { t: 'Ver os gastos da semana', k: 'semana gastos resumo quanto gastei pago a pagar saldo', p: 'Início › Resumo da semana. Use as setas para trocar de semana e toque em Gastos para ver a lista.', ir: { h: '#inicio' }, b: 'Abrir Início' },
@@ -1804,6 +1805,9 @@ function lista() {
   let L = F.live(st.lanc).filter(l => (!f.mes || l.data.startsWith(f.mes)) && (!f.tipo || l.tipo === f.tipo) && (!f.cat || l.categoria === f.cat) && (!f.conferir || (l.flags || []).length) && (!f.origem || l.origem === f.origem));
   if (f.q) { const q = f.q.toLowerCase(); L = L.filter(l => [l.cliente, l.descricao, l.categoria, l.ref].join(' ').toLowerCase().includes(q)); }
   if (f.ids) L = L.filter(l => f.ids.includes(l.id));
+  // Pago por (Madu 17/12): '' = todos; 'dois' = conta conjunta (pagoPor vazio); Madu/Vini/NFS. Vale só para gastos (despesa/parcela).
+  const pp = f.pp || ''; if (pp) L = L.filter(l => (l.tipo === 'despesa' || l.tipo === 'parcela') && (pp === 'dois' ? !l.pagoPor : l.pagoPor === pp));
+  const totPP = pp ? L.reduce((s, l) => s + (F.realAUD(l) || 0), 0) : 0;
   // Totais por quem lançou, no período e filtros escolhidos (receitas se o filtro for Receitas; senão, gastos)
   const somaRec = f.tipo === 'receita'; const soma = { Todos: 0, Madu: 0, Vini: 0, sem: 0 };
   for (const l of L) { if (somaRec ? l.tipo !== 'receita' : !(l.tipo === 'despesa' || l.tipo === 'parcela')) continue; const v = F.realAUD(l) || 0; soma.Todos += v; soma[l.por === 'Madu' || l.por === 'Vini' ? l.por : 'sem'] += v; }
@@ -1813,7 +1817,9 @@ function lista() {
   return `<section class="card"><h2>Lançamentos</h2>${f.titulo ? `<p>${esc(f.titulo)} <button class="sm" data-act="limparFiltro">Limpar</button></p>` : ''}
   <div class="row"><input id="fq" placeholder="Buscar" value="${esc(f.q)}"><input id="fm" type="month" value="${esc(f.mes)}"><select id="ft">${opt([['', 'Todos os tipos'], ['receita', 'Receitas'], ['despesa', 'Despesas'], ['parcela', 'Parcelas'], ['aporte', 'Aportes'], ['transferencia', 'Transferências']], f.tipo)}</select>
   <select id="fcat">${opt([['', 'Todas as categorias']].concat(st.settings.catDespesa.concat(st.settings.catReceita).map(c => [c, c])), f.cat || '')}</select>
+  <select id="fpp" aria-label="Pago por">${opt([['', 'Pago por: todos'], ['dois', 'Pago por: os dois (conta conjunta)'], ['Madu', 'Pago por: ' + P.Madu.nome], ['Vini', 'Pago por: ' + P.Vini.nome], ['NFS', 'Pago por: NFS']], pp)}</select>
   <label class="ck"><input type="checkbox" id="fc" ${f.conferir ? 'checked' : ''}> Só a conferir</label><button data-act="filtrar">Filtrar</button></div>
+  ${pp ? `<div class="kv tot"><span>Total pago por ${esc(pp === 'dois' ? 'os dois' : pp === 'NFS' ? 'NFS' : nomePerfil(pp))} · ${f.mes ? esc(F.nomeMes(f.mes)) : 'todo o período'}</span><b>${A(totPP)}</b></div>` : ''}
   <h4 class="quem-t">Quem lançou · ${somaRec ? 'receitas' : 'gastos'} ${f.mes ? 'de ' + esc(F.nomeMes(f.mes)) : f.titulo ? 'do período' : 'de todo o período'}</h4>
   <div class="chips quem-chips">${chip('Todos', 'Todos')}${chip('Madu', P.Madu.nome)}${chip('Vini', P.Vini.nome)}${soma.sem || quem === 'sem' ? chip('sem', 'Sem autor') : ''}</div>
   <p class="muted">${L.length} lançamento(s). * = data estimada pela semana da planilha.</p>${linhasLanc(L.slice(0, 300), true)}${L.length > 300 ? '<p class="muted">Mostrando 300. Use os filtros.</p>' : ''}</section>`;
@@ -2366,7 +2372,7 @@ const act = {
   rnav: e => { const r = ui.rel; const n = +e.dataset.v; const antes = r.ref; r.ref = r.tipo === 'semana' ? F.addDays(r.ref, 7 * n) : r.tipo === 'mes' ? F.addMonths(r.ref.slice(0, 7) + '-01', n) : F.addMonths(r.ref.slice(0, 4) + '-01-01', 12 * n); const ip = F.inicioPlano(st); const fimP = r.tipo === 'semana' ? F.addDays(F.weekStart(r.ref, st.settings.weekStart), 6) : r.tipo === 'mes' ? F.addDays(F.addMonths(r.ref.slice(0, 7) + '-01', 1), -1) : r.ref.slice(0, 4) + '-12-31'; if (fimP < ip) { r.ref = antes; return toast('O planejamento começa em ' + ip.slice(0, 4)); } render(); },
   drill: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g[e.dataset.v].map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
   drillCat: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g.despesas.concat(r.g.parcelas).filter(l => (l.categoria || 'Sem categoria') === e.dataset.v).map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
-  filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
+  filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), pp: val('fpp'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
   limparFiltro: () => { ui.filtro = { q: '', mes: '', tipo: '', conferir: false }; render(); },
   buscaAbrir: () => { sheet(`<h3>O que você quer fazer?</h3><input id="ajq2" type="search" placeholder="Ex.: foto de perfil, lançar um gasto, backup" value="${esc(ui.ajq || '')}" autocomplete="off" aria-label="O que você quer fazer?"><div id="ajres2">${ajudaRes(ui.ajq || '')}</div>`); const i = document.getElementById('ajq2'); if (i) { i.focus(); i.select(); } },
   itab: e => { ui.itab = e.dataset.v; render(); },
@@ -2503,6 +2509,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'recq') { ui.recF = ui.recF || {}; ui.recF.q = e.target.value; const d = document.getElementById('reclig'); if (d) d.innerHTML = recLigadosHTML(); carregarAvulsos(); }
   if (e.target.id === 'rbq') { ui.recBusca = e.target.value; const r = document.getElementById('rblist'); if (r) r.innerHTML = escolherLancHTML(); } if (e.target.id === 'ajq' || e.target.id === 'ajq2') { ui.ajq = e.target.value; const r = document.getElementById(e.target.id === 'ajq' ? 'ajres' : 'ajres2'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'fpp') { ui.filtro = Object.assign({}, ui.filtro, { pp: e.target.value }); render(); return; }
   const t = e.target;
   if (t.dataset.l !== undefined && t.dataset.f === 'status') { lerLote(); render(); }
   if (t.id === 'gm') { $('#brl').hidden = t.value === 'AUD'; }
@@ -2539,7 +2546,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '9573ddb9ef'; window.FMV_VER_DATA = '16/12/2026 11:01';
+<script>window.FMV_VER = 'e03d51d743'; window.FMV_VER_DATA = '18/12/2026 01:03';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
