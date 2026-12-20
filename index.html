@@ -1832,7 +1832,7 @@ function editSheet(id) {
   return `<h3>Editar lançamento</h3><p class="por-ed">${avatar(au.por)}<span>${au.por ? 'Lançado por <b>' + esc(nomePerfil(au.por)) + '</b>' + (au.porEm ? ' em ' + brDate(au.porEm) : '') : 'Sem autor (lançado antes dos perfis)'}</span></p>${au.por ? '' : `<div class="row"><label>Quem lançou?<select id="epor">${opt([['', 'Não sei'], ['Madu', nomePerfil('Madu')], ['Vini', nomePerfil('Vini')]], '')}</select></label></div>`}${l.ref ? `<p class="muted">Origem: ${esc(l.ref)}${l.semanaOrigem ? ' · semana original ' + esc(l.semanaOrigem) : ''}</p>` : ''}
   ${(l.flags || []).length ? `<ul class="warnline">${l.flags.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
   <div class="row"><label>Tipo<select id="et">${opt(['receita', 'despesa', 'parcela', 'aporte', 'transferencia'], l.tipo)}</select></label><label>Data<input id="ed" type="date" value="${esc(l.data)}"></label>${l.tipo === 'receita' ? `<label>Quem recebeu<select id="ep">${opt(['Madu', 'Vini'], l.pessoa)}</select></label>` : ''}</div>
-  <div class="row"><label>Categoria<input id="ec" list="dlcat" value="${esc(l.categoria)}"></label><datalist id="dlcat">${st.settings.catDespesa.concat(st.settings.catReceita).map(x => `<option value="${esc(x)}">`).join('')}</datalist><label>Cliente/fornecedor<input id="ecl" value="${esc(l.cliente)}"></label></div>
+  <div class="row"><label>Categoria<select id="ec">${(() => { const cs = [...new Set((l.tipo === 'receita' ? st.settings.catReceita.concat(st.settings.catDespesa) : st.settings.catDespesa.concat(st.settings.catReceita)).concat(st.settings.catReserva || []))]; if (l.categoria && !cs.includes(l.categoria)) cs.unshift(l.categoria); return opt(cs, l.categoria || ''); })()}</select></label><label>Cliente/fornecedor<input id="ecl" value="${esc(l.cliente)}"></label></div>
   <label>Descrição<input id="eds" value="${esc(l.descricao)}"></label>
   <div class="row"><label>Valor<input id="ev" inputmode="decimal" value="${c(l.valor)}"></label><label>Realizado<input id="er" inputmode="decimal" value="${c(l.realizado)}"></label><label>Moeda<select id="em">${opt(['AUD', 'BRL'], l.moeda)}</select></label><label>Em AUD (se BRL)<input id="ea" inputmode="decimal" value="${c(l.aud)}"></label></div>
   <div class="row"><label>Status<select id="es">${opt(['recebida', 'esperada', 'parcial', 'pago', 'pendente', 'cancelado'], l.status)}</select></label><label>Conta<select id="eco">${opt([''].concat(st.settings.contas), l.conta)}</select></label><label>Meta<select id="emeta">${metaOpts(l.metaId)}</select></label>${l.tipo !== 'receita' ? pagoPorSel('epp', l.pagoPor) : ''}</div>
@@ -2592,7 +2592,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '3972a538f5'; window.FMV_VER_DATA = '18/12/2026 01:07';
+<script>window.FMV_VER = 'd2bd093a22'; window.FMV_VER_DATA = '20/12/2026 11:38';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
