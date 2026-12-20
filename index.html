@@ -1040,6 +1040,7 @@ function demo(st, hoje) {
    ÚNICO lugar com os textos da Ajuda. Ao mudar uma tela, nome de botão ou caminho, atualize aqui.
    ir: { h: '#tela', lanc: aba do Lançar, ctab: aba de Contas, mtab: aba de Metas }. off: função que ainda não existe. */
 const AJUDA = [
+  { t: 'Devolver para a reserva um gasto antigo', k: 'repor devolver reserva gasto antigo usou reserva emprestimo interno meta reposicao pendente', p: 'Lançar › Aporte / transferência › “Gastaram da reserva antes e precisam devolver?” (ou Metas › Nova meta, tipo Repor dinheiro usado). Dê um nome, o valor que precisa voltar, a reserva, e escolha “Já saiu antes”: o saldo da reserva não muda agora. A meta aparece em Metas › Repor dinheiro usado com o quanto falta devolver; cada vez que devolverem, toque em Devolver e o valor soma na reserva.', ir: { h: '#metas' }, b: 'Abrir Metas' },
   { t: 'Adicionar ou trocar foto de perfil', k: 'foto perfil avatar imagem selfie trocar vini vinicius madu', p: 'Mais › Perfis › Trocar foto, no bloco da pessoa. A foto aparece na bolinha à direita de cada lançamento; sem foto, aparece M ou V.', ir: { h: '#perfis' }, b: 'Ir para meu perfil' },
   { t: 'Mudar o nome do perfil', k: 'nome perfil renomear vinicius madu', p: 'Mais › Perfis: edite o Nome e toque em Salvar nomes.', ir: { h: '#perfis' }, b: 'Abrir Perfis' },
   { t: 'Escolher quem está lançando neste aparelho', k: 'quem lancou perfil aparelho celular autor trocar usuario', p: 'Com login, o perfil é o do e-mail que entrou. Sem login: Mais › Perfis › Quem usa este aparelho.', ir: { h: '#perfis' }, b: 'Abrir Perfis' },
@@ -1574,7 +1575,8 @@ function lancar() {
     <div class="row"><label>Valor<input id="mv" inputmode="decimal"></label><label>Data${dateIn('md')}</label></div>
     <div class="row"><label>De (pessoa/conta)<select id="mde">${opt(PESSOAS.concat(st.settings.contas), 'Casal')}</select></label><label>Para (conta ou pessoa)<select id="mpara">${opt(st.settings.contas.concat(PESSOAS), st.settings.contas[0])}</select></label></div>
     <label>Descrição<input id="mdesc"></label><button class="pri" data-act="salvarMov">Salvar</button>
-    <p class="muted">Aporte reduz o dinheiro livre mas continua no total do casal. Transferência entre contas e acerto entre vocês não mudam o total.</p>`;
+    <p class="muted">Aporte reduz o dinheiro livre mas continua no total do casal. Transferência entre contas e acerto entre vocês não mudam o total.</p>
+    <button class="linkbtn" data-act="novaRepo">Gastaram da reserva antes e precisam devolver? Criar “Repor dinheiro usado”</button>`;
   }
   const quem = perfilAtivo();
   return `${quem ? '' : `<section class="card">${escolherPerfilHTML()}</section>`}<section class="card"><div class="tabs">${tabs.map(([k, t]) => `<button class="${ui.lancTab === k ? 'on' : ''}" data-act="ltab" data-v="${k}">${t}</button>`).join('')}</div>${body}</section>
@@ -1707,7 +1709,7 @@ function cardMeta(m) {
   return `<section class="card meta"><h3>${esc(m.nome)} <small>${esc(m.responsaveis)} · prioridade ${esc(m.prioridade)}</small>${m.pausada ? ' <span class="pill">pausada</span>' : ''}</h3>
   ${m.alvo ? bar(p.barra, 1, 'a') + `<div class="kv"><span>${Math.round(Math.min(1, p.pct) * 100)}% de ${A(m.alvo, m.moeda)}</span><b>${A(m.tipo === 'reserva' ? p.s.saldo : p.s.confirmado, m.moeda)}</b></div>` : `<div class="kv"><span>Saldo</span><b>${A(p.s.saldo, m.moeda)}</b></div>`}
   ${p.excedente > 0 ? `<p class="pill warn">Acima do alvo: ${A(p.excedente, m.moeda)} — conferir</p>` : ''}
-  ${p.falta ? `<div class="kv"><span>Falta</span><b>${A(p.falta, m.moeda)}</b></div>` : ''}
+  ${p.falta ? `<div class="kv"><span>${m.tipo === 'reposicao' ? 'Falta devolver' + (m.repoe && F.byId(st.meta, m.repoe) ? ' para ' + esc(F.byId(st.meta, m.repoe).nome) : '') : 'Falta'}</span><b>${A(p.falta, m.moeda)}</b></div>` : ''}
   ${m.tipo === 'reserva' && p.s.usos ? `<div class="kv"><span>Usado da reserva</span><b>${A(p.s.usos)}</b></div>` : ''}
   ${sg ? `<div class="kv"><span>Referência semanal${m.prazo ? ' até ' + brDate(m.prazo) : ''} <small>(só planejamento)</small></span><b>${A(sg, m.moeda)}</b></div>` : ''}
   ${dv ? `<p class="warnline">Planilha diz ${A(dv.origem, m.moeda)}; lançamentos somam ${A(dv.lancamentos, m.moeda)} (diferença ${A(dv.diferenca, m.moeda)}).</p>` : ''}
@@ -1720,8 +1722,9 @@ function metaForm(m) {
   return `<h3>${m.id ? 'Ajustar meta' : 'Nova meta'}</h3><label>Nome<input id="xn" value="${esc(m.nome)}"></label>
   <div class="row"><label>Tipo<select id="xt">${opt([['reserva', 'Dinheiro guardado'], ['compra', 'Compra futura (juntar ou pagar)'], ['reposicao', 'Repor dinheiro usado da reserva'], ['divida', 'Dívida sendo quitada']], m.tipo)}</select></label><label>Responsáveis<select id="xr">${opt(PESSOAS, m.responsaveis)}</select></label><label>Prioridade<select id="xp">${opt(['1', '2', '3'], String(m.prioridade))}</select></label></div>
   <div class="row"><label>Valor-alvo<input id="xa" inputmode="decimal" value="${c(m.alvo)}"></label><label>Moeda<select id="xm">${opt(['AUD', 'BRL'], m.moeda)}</select></label><label>Prazo (opcional)<input id="xz" type="date" value="${esc(m.prazo || '')}"></label></div>
-  ${m.id ? '' : `<label class="ck"><input type="checkbox" id="xtira" checked> Repor dinheiro usado: tirar o valor-alvo da reserva agora (a compra está sendo paga com ela)</label>`}
-  <label>Devolver para (só em “Repor dinheiro usado”)<select id="xrp">${opt([['', '— nenhuma —']].concat(F.live(st.meta).filter(x => x.tipo === 'reserva').map(x => [x.id, x.nome])), m.tipo === 'reposicao' ? (m.repoe ?? 'reserva-geral') : '')}</select></label>
+  <div id="xrepo"${m.tipo === 'reposicao' ? '' : ' hidden'}><label>Devolver para qual reserva<select id="xrp">${opt([['', '— nenhuma —']].concat(F.live(st.meta).filter(x => x.tipo === 'reserva').map(x => [x.id, x.nome])), m.tipo === 'reposicao' ? (m.repoe ?? 'reserva-geral') : '')}</select></label>
+  ${m.id ? '' : `<label>Quando o dinheiro saiu da reserva?<select id="xtira">${opt([['', 'Escolha…'], ['antes', 'Já saiu antes (gasto antigo)'], ['agora', 'Sai agora (tirar hoje)']], m.tira || '')}</select></label>
+  <p class="muted">Em “já saiu antes”, o saldo da reserva fica como está. Cada devolução (botão Devolver em Metas) soma na reserva na data em que vocês devolverem.</p>`}</div>
   <div class="row"><label>Referência semanal (opcional)<input id="xs" inputmode="decimal" value="${c(m.semanal)}"></label><label>Saldo já existente<input id="xi" inputmode="decimal" value="${c(m.saldoInicial)}"></label></div>
   <div class="row"><button class="pri" data-act="salvarMeta" data-id="${esc(m.id || '')}">Salvar e recalcular</button><button data-act="fechar">Fechar</button></div>`;
 }
@@ -2386,14 +2389,16 @@ const act = {
   confCancel: e => { F.cancelarComp(st, e.dataset.id, val('cxd'), val('cxm')); closeSheet(); save(); },
   ics: () => baixar('vencimentos-madu-vini.ics', F.exportarICS(st, hoje), 'text/calendar'),
   novaMeta: () => sheet(metaForm(null)),
+  novaRepo: () => sheet(metaForm({ nome: '', tipo: 'reposicao', responsaveis: 'Casal', prioridade: 1, alvo: null, moeda: 'AUD', prazo: '', semanal: null, saldoInicial: 0, repoe: 'reserva-geral', tira: 'antes' })),
   editMeta: e => sheet(metaForm(F.byId(st.meta, e.dataset.id))),
   salvarMeta: e => {
     const d = { nome: val('xn').trim(), tipo: val('xt'), responsaveis: val('xr'), prioridade: +val('xp'), alvo: money('xa'), moeda: val('xm'), prazo: val('xz') || null, semanal: money('xs'), saldoInicial: money('xi') || 0 };
     if (!d.nome) return toast('Dê um nome');
+    if (!e.dataset.id && d.tipo === 'reposicao') { if (!d.alvo) return toast('Informe quanto precisa voltar (valor-alvo)'); if (!val('xtira')) return toast('Escolha quando o dinheiro saiu da reserva'); }
     { const rp = d.tipo === 'reposicao' ? val('xrp') : ''; const m0 = e.dataset.id ? F.byId(st.meta, e.dataset.id) : null;
       d.repoe = rp || null; d.repoeDesde = rp ? (m0 && m0.repoe === rp && m0.repoeDesde ? m0.repoeDesde : hoje) : null; }
     if (e.dataset.id) { const m = F.byId(st.meta, e.dataset.id); m.hist.push({ em: hoje, acao: 'ajustada' }); Object.assign(m, d); F.touch(m); } else { const nm = F.addMeta(st, d); const ck = document.getElementById('xtira');
-      if (d.tipo === 'reposicao' && d.repoe && d.alvo && ck && ck.checked) { const r = F.guardarDinheiro(st, d.repoe, d.alvo, { retirada: true, data: hoje, descricao: 'Usado para ' + d.nome }); r.usoPara = nm.id; F.touch(r); toast('Meta criada e ' + F.fmt(d.alvo) + ' saíram da reserva'); } }
+      if (d.tipo === 'reposicao' && d.repoe && d.alvo && ck && ck.value === 'agora') { const r = F.guardarDinheiro(st, d.repoe, d.alvo, { retirada: true, data: hoje, descricao: 'Usado para ' + d.nome }); r.usoPara = nm.id; F.touch(r); toast('Meta criada e ' + F.fmt(d.alvo) + ' saíram da reserva'); } }
     closeSheet(); save();
   },
   pausar: e => { const m = F.byId(st.meta, e.dataset.id); m.pausada = !m.pausada; m.hist.push({ em: hoje, acao: m.pausada ? 'pausada' : 'retomada' }); F.touch(m); save(); },
@@ -2554,6 +2559,7 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => { if (e.target.id === 'recq') { ui.recF = ui.recF || {}; ui.recF.q = e.target.value; const d = document.getElementById('reclig'); if (d) d.innerHTML = recLigadosHTML(); carregarAvulsos(); }
   if (e.target.id === 'rbq') { ui.recBusca = e.target.value; const r = document.getElementById('rblist'); if (r) r.innerHTML = escolherLancHTML(); } if (e.target.id === 'ajq' || e.target.id === 'ajq2') { ui.ajq = e.target.value; const r = document.getElementById(e.target.id === 'ajq' ? 'ajres' : 'ajres2'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'xt') { const w = document.getElementById('xrepo'); if (w) w.hidden = e.target.value !== 'reposicao'; }
   if (e.target.id === 'ppdia' && e.target.value) { ui.pp.ref = e.target.value; render(); return; }
   if (e.target.id === 'fpp') { ui.filtro = Object.assign({}, ui.filtro, { pp: e.target.value }); render(); return; }
   const t = e.target;
@@ -2592,7 +2598,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'd2bd093a22'; window.FMV_VER_DATA = '20/12/2026 11:38';
+<script>window.FMV_VER = 'ff972bbc5f'; window.FMV_VER_DATA = '20/12/2026 14:38';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
