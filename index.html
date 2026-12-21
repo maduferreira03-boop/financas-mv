@@ -159,6 +159,7 @@ body.tela-notas{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 .n-img-f{max-height:260px;margin-bottom:6px}.bolha .n-img{max-height:360px}#nfull .nf-msg{color:#fff;padding:20px}body.nf-on{overflow:hidden}
 .nota .n-a{display:none}.nota.aberta .n-a{display:flex;margin-top:4px}.nota.aberta .bolha{box-shadow:0 0 0 2px #3fc7c0}.bolha{cursor:pointer}
 .n-mais{margin-left:auto;background:none;border:0;color:#8e9bc9;font-size:20px;line-height:1;padding:0 2px 0 8px;min-height:28px;cursor:pointer}.n-h .pill{margin-left:auto}.n-h .pill+.n-mais{margin-left:4px}.n-atalho{margin-top:4px}
+.rs-hist{margin:4px 0 8px;font-size:13px;text-align:center;color:#d9def5;background:rgba(0,0,0,.18);border-radius:10px;padding:6px 10px}
 body.n-foco nav{display:none}body.n-foco .n-comp{bottom:0}body.n-foco{padding-bottom:0}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1538,12 +1539,15 @@ function rotuloSemana(de, ate) {
   if (m1 !== m2) return `${d1} de ${MESES_PT[m1 - 1]} a ${d2} de ${MESES_PT[m2 - 1]} de ${y2}`;
   return `${d1} a ${d2} de ${MESES_PT[m2 - 1]} de ${y2}`;
 }
+// Seta para trás: vai até a semana do registro mais antigo (2026 incluso, só consulta). O planejamento (contas recorrentes) continua começando em anoInicial.
+function inicioHistorico() { let m = F.inicioPlano(st); for (const l of F.live(st.lanc)) { if (l.naoCaixa) continue; if (l.data && l.data < m) m = l.data; if (l.dataRecebida && l.dataRecebida < m) m = l.dataRecebida; } return F.weekStart(m, st.settings.weekStart); }
 function resumoSemanaHTML() {
   const r = F.resumoSemana(st, ui.resRef || hoje, hoje); const atual = !ui.resRef || F.weekStart(ui.resRef, st.settings.weekStart) === F.weekStart(hoje, st.settings.weekStart);
   const div = ['Madu', 'Vini'].map(n => `${n} ${A(r.recebido[n])}`).join(' · ') + (r.recebido.Casal ? ` · Casal ${A(r.recebido.Casal)}` : '');
   return `<section class="hero resumo"><h2 class="rs-t">Resumo da semana</h2>
   <div class="rs-nav"><button class="rs-seta" data-act="resSem" data-v="-1" aria-label="Semana anterior">‹</button><span>${esc(rotuloSemana(r.de, r.ate))}${atual ? '' : ''}</span><button class="rs-seta" data-act="resSem" data-v="1" aria-label="Próxima semana">›</button></div>
   ${atual ? '' : '<p class="rs-volta"><button class="linkbtn" data-act="resSem" data-v="0">Voltar para esta semana</button></p>'}
+  ${r.ate < F.inicioPlano(st) ? `<p class="rs-hist">Histórico de ${esc(r.de.slice(0, 4))}, só consulta: mostra o que foi lançado. Contas recorrentes só entram a partir de ${anoMin()}.</p>` : ''}
   <div class="rs-grid">
    <button class="rs-box rs-tap" data-act="recebSem"><div class="rs-h"><i class="rs-ic in">↓</i>Recebido na semana<span class="rs-seta-c">›</span></div><b class="rs-v" id="rsRec">${A(r.recebido.total)}</b><small>${esc(div)}</small></button>
    <button class="rs-box rs-tap" data-act="contasSem"><div class="rs-h"><i class="rs-ic out">↑</i>Gastos da semana<span class="rs-seta-c">›</span></div><b class="rs-v" id="rsGas">${A(r.gastos)}</b><small>Pago ${A(r.pago)} · A pagar ${A(r.falta)}</small></button>
@@ -2641,7 +2645,7 @@ const act = {
   ctab: e => { ui.contasTab = e.dataset.v; render(); },
   mtab: e => { ui.metasTab = e.dataset.v; render(); },
   resSem: e => { const v = +e.dataset.v; if (!v) { ui.resRef = null; return render(); } const ws = F.weekStart(ui.resRef || hoje, st.settings.weekStart); const nv = F.addDays(ws, 7 * v);
-    if (F.addDays(nv, 6) < F.inicioPlano(st)) return toast('O planejamento começa em ' + anoMin()); ui.resRef = nv; render(); },
+    const lim = inicioHistorico(); if (F.addDays(nv, 6) < lim) return toast('Não há registros antes de ' + brDate(lim)); ui.resRef = nv; render(); },
   contasSem: () => sheet(contasSemHTML()),
   repChg: () => previaRep(),
   recebSem: () => sheet(recebSemHTML()),
@@ -2744,7 +2748,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '935805164d'; window.FMV_VER_DATA = '22/12/2026 08:48';
+<script>window.FMV_VER = '15fada03a6'; window.FMV_VER_DATA = '22/12/2026 09:46';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
