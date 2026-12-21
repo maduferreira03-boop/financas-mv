@@ -1438,7 +1438,9 @@ function badge() {
 
 /* ---------- utilitários de interface ---------- */
 const anoMin = () => F.anoInicial(st) || 1900;
-const anoPadrao = () => Math.max(anoMin(), +hoje.slice(0, 4));
+// Consulta: dá para voltar até o ano do registro mais antigo (2026), mesmo com o planejamento começando em anoInicial.
+const anoHist = () => Math.min(anoMin(), +inicioHistorico().slice(0, 4));
+const anoPadrao = () => Math.max(anoHist(), +hoje.slice(0, 4));
 const PESSOAS = ['Madu', 'Vini', 'Casal'];
 /* ---------- perfis (quem lançou) ---------- */
 const PERFIL_PAD = { Madu: { nome: 'Madu', foto: '' }, Vini: { nome: 'Vinícius', foto: '' } };
@@ -1840,7 +1842,7 @@ function fechar() {
 }
 
 function relatorios() {
-  const f = ui.rel; const ip = F.inicioPlano(st); f.ref = f.ref && f.ref >= ip ? f.ref : (hoje >= ip ? hoje : ip); const r = F.relatorio(st, f, hoje);
+  const f = ui.rel; const ip = inicioHistorico(); f.ref = f.ref ? (f.ref < ip ? ip : f.ref) : (hoje >= ip ? hoje : ip); const r = F.relatorio(st, f, hoje);
   const maxC = Math.max(1, ...Object.values(r.porCat)); const maxP = Math.max(1, ...Object.values(r.porPessoa));
   const anos = r.de.slice(0, 4);
   const evo = F.evolucaoMetas(st, anos);
@@ -2079,7 +2081,7 @@ function meses() {
        <span class="nums"><span>entrou ${A(x.entrou)}</span><span>saiu ${A(x.saiu)}</span><span>falta ${A(x.falta)}</span><span>guardado ${A(x.guardado)}</span></span></button>`; }).join('')}
      <p class="muted">Semanas de ${st.settings.weekStart === 1 ? 'segunda a domingo' : 'acordo com Ajustes'}, cortadas no limite do mês. Cada lançamento conta no mês da sua data.</p></section>`;
   }
-  return `<section class="card"><div class="row nav"><button data-act="ano" data-v="-1" aria-label="Ano anterior"${ano <= anoMin() ? ' disabled' : ''}>‹</button><h2>${ano}</h2><button data-act="ano" data-v="1" aria-label="Próximo ano">›</button></div>${grade}</section>${corpo}`;
+  return `<section class="card"><div class="row nav"><button data-act="ano" data-v="-1" aria-label="Ano anterior"${ano <= anoHist() ? ' disabled' : ''}>‹</button><h2>${ano}</h2><button data-act="ano" data-v="1" aria-label="Próximo ano">›</button></div>${ano < anoMin() ? `<p class="muted">Histórico de ${ano}, só consulta: mostra o que foi lançado. Contas recorrentes só entram a partir de ${anoMin()}.</p>` : ''}${grade}</section>${corpo}`;
 }
 function intervalo(w) {
   const [, m1, d1] = w.de.split('-'), [, m2, d2] = w.ate.split('-');
@@ -2395,11 +2397,11 @@ function formSaldoRes(m, zerar) {
 
 /* ---------- ações ---------- */
 const act = {
-  ano: e => { ui.ano = Math.max(anoMin(), (ui.ano || anoPadrao()) + (+e.dataset.v)); ui.semN = null; render(); },
+  ano: e => { ui.ano = Math.max(anoHist(), (ui.ano || anoPadrao()) + (+e.dataset.v)); ui.semN = null; render(); },
   abrirMes: e => { ui.mes = +e.dataset.v; ui.semN = null; render(); },
   abrirSemana: e => { ui.semN = +e.dataset.v; render(); window.scrollTo(0, 0); },
   voltarMes: () => { ui.semN = null; render(); },
-  semPrev: () => { if (ui.semN > 1) ui.semN--; else { if (ui.mes === 1 && (ui.ano || anoPadrao()) <= anoMin()) return toast('O planejamento começa em ' + anoMin()); if (ui.mes === 1) { ui.mes = 12; ui.ano = (ui.ano || anoPadrao()) - 1; } else ui.mes--; ui.semN = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart).length; } render(); },
+  semPrev: () => { if (ui.semN > 1) ui.semN--; else { if (ui.mes === 1 && (ui.ano || anoPadrao()) <= anoHist()) return toast('Não há registros antes de ' + anoHist()); if (ui.mes === 1) { ui.mes = 12; ui.ano = (ui.ano || anoPadrao()) - 1; } else ui.mes--; ui.semN = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart).length; } render(); },
   semNext: () => { const n = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart).length; if (ui.semN < n) ui.semN++; else { if (ui.mes === 12) { ui.mes = 1; ui.ano = (ui.ano || anoPadrao()) + 1; } else ui.mes++; ui.semN = 1; } render(); },
   novaReceita: () => sheet(formReceita(dataNaSemana())),
   novaDespesa: () => sheet(formDespesa(dataNaSemana())),
@@ -2525,7 +2527,7 @@ const act = {
     const f = F.fecharSemana(st, ws, { saldos: algum ? saldos : null, notas: val('fn') }, hoje); save(); toast('Semana fechada · passa adiante ' + F.fmt(f.passaAdiante)); },
   reabrir: e => { F.reabrirSemana(st, e.dataset.v, 'correção'); ui.passo = 1; save(); },
   rtipo: e => { ui.rel.tipo = e.dataset.v; render(); },
-  rnav: e => { const r = ui.rel; const n = +e.dataset.v; const antes = r.ref; r.ref = r.tipo === 'semana' ? F.addDays(r.ref, 7 * n) : r.tipo === 'mes' ? F.addMonths(r.ref.slice(0, 7) + '-01', n) : F.addMonths(r.ref.slice(0, 4) + '-01-01', 12 * n); const ip = F.inicioPlano(st); const fimP = r.tipo === 'semana' ? F.addDays(F.weekStart(r.ref, st.settings.weekStart), 6) : r.tipo === 'mes' ? F.addDays(F.addMonths(r.ref.slice(0, 7) + '-01', 1), -1) : r.ref.slice(0, 4) + '-12-31'; if (fimP < ip) { r.ref = antes; return toast('O planejamento começa em ' + ip.slice(0, 4)); } render(); },
+  rnav: e => { const r = ui.rel; const n = +e.dataset.v; const antes = r.ref; r.ref = r.tipo === 'semana' ? F.addDays(r.ref, 7 * n) : r.tipo === 'mes' ? F.addMonths(r.ref.slice(0, 7) + '-01', n) : F.addMonths(r.ref.slice(0, 4) + '-01-01', 12 * n); const ip = inicioHistorico(); const fimP = r.tipo === 'semana' ? F.addDays(F.weekStart(r.ref, st.settings.weekStart), 6) : r.tipo === 'mes' ? F.addDays(F.addMonths(r.ref.slice(0, 7) + '-01', 1), -1) : r.ref.slice(0, 4) + '-12-31'; if (fimP < ip) { r.ref = antes; return toast('Não há registros antes de ' + brDate(ip)); } render(); },
   drill: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g[e.dataset.v].map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
   drillCat: e => { const r = F.relatorio(st, ui.rel, hoje); ui.filtro = { q: '', mes: '', tipo: '', conferir: false, ids: r.g.despesas.concat(r.g.parcelas).filter(l => (l.categoria || 'Sem categoria') === e.dataset.v).map(l => l.id), titulo: e.dataset.v + ' de ' + F.fmtBR(r.de) + ' a ' + F.fmtBR(r.ate) }; location.hash = '#lista'; },
   filtrar: () => { ui.filtro = Object.assign({}, ui.filtro, { q: val('fq'), mes: val('fm'), tipo: val('ft'), cat: val('fcat'), pp: val('fpp'), conferir: $('#fc').checked }); if (ui.filtro.mes) { ui.filtro.ids = null; ui.filtro.titulo = ''; } render(); },
@@ -2735,11 +2737,16 @@ document.addEventListener('change', async e => {
 });
 $('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
-window.addEventListener('hashchange', () => { if (location.hash !== '#lista') ui.filtro.ids = null; render(); window.scrollTo(0, 0); });
+window.addEventListener('hashchange', () => { if (location.hash !== '#lista') ui.filtro.ids = null;
+  if ((location.hash || '#inicio') === '#inicio' && ui.telaAnt && ui.telaAnt !== 'inicio') ui.resRef = null; // Início sempre abre na semana de hoje
+  render(); window.scrollTo(0, 0); });
 load(); hoje = F.todayISO(); render();
 setTimeout(() => buscarCotacao(false), 0);
 // Virada do dia em Sydney com o app aberto: Hoje vira Ontem sem precisar fechar o app.
-function conferirVirada() { if (F.todayISO() !== hoje && !document.getElementById('nfull') && document.getElementById('sheet').hidden && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.id !== 'notatxt')) render(); }
+// Ao virar o dia, ou ao voltar para o app depois de um tempo, o Resumo volta para a semana de hoje (Sydney).
+let saiuEm = 0;
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saiuEm = Date.now(); else if (saiuEm && Date.now() - saiuEm > 5 * 60 * 1000 && ui.resRef) { ui.resRef = null; if ((location.hash || '#inicio') === '#inicio') render(); } });
+function conferirVirada() { if (F.todayISO() !== hoje && ui.resRef) ui.resRef = null; if (F.todayISO() !== hoje && !document.getElementById('nfull') && document.getElementById('sheet').hidden && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.id !== 'notatxt')) render(); }
 setInterval(conferirVirada, 30000);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferirVirada(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - cotUltima > 30 * 60 * 1000) buscarCotacao(false); });
@@ -2748,7 +2755,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '15fada03a6'; window.FMV_VER_DATA = '22/12/2026 09:46';
+<script>window.FMV_VER = '1b89581920'; window.FMV_VER_DATA = '22/12/2026 10:02';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
