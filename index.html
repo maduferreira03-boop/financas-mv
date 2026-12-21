@@ -150,6 +150,13 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .n-comp{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;background:var(--bg);padding:8px 0 10px;border-top:1px solid #26346e;z-index:4;flex-wrap:wrap}
 .n-comp textarea{flex:1;min-height:44px;max-height:140px;resize:none;border-radius:22px;padding:10px 14px;font:inherit}.n-comp>button{border-radius:22px;min-height:44px}.n-quem{flex-basis:100%}
 body.tela-notas{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+.n-clip{flex:0 0 44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:22px;background:#1b2757;color:#c8d2f5;cursor:pointer;margin:0}
+.n-prev{flex-basis:100%;display:flex;gap:10px;align-items:center;background:#16224f;border:1px solid #26346e;border-radius:12px;padding:6px}.n-prev img{width:56px;height:56px;object-fit:cover;border-radius:8px}.n-prev span{flex:1;font-size:13px;color:#c8d2f5}
+.n-img{display:block;width:100%;padding:0;margin:6px 0 4px;border:0;border-radius:12px;overflow:hidden;background:#0d1638;position:relative;min-height:80px;max-height:420px}.n-img img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.n-img .n-imgw{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:12px;color:#8e9bc9}.n-img.ok .n-imgw{display:none}
+#nfull{position:fixed;inset:0;z-index:100;background:#000;display:flex;flex-direction:column}#nfull .nf-bar{display:flex;gap:8px;justify-content:flex-end;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#000}
+#nfull .nf-sc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center}#nfull img{max-width:100%;max-height:100%;object-fit:contain}
+#nfull .nf-sc{touch-action:none;overflow:hidden}#nfull img{transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none}.nf-dica{flex:1;color:#aab4d8;font-size:12px;align-self:center}
+.n-img-f{max-height:260px;margin-bottom:6px}.bolha .n-img{max-height:360px}#nfull .nf-msg{color:#fff;padding:20px}body.nf-on{overflow:hidden}
 body.n-foco nav{display:none}body.n-foco .n-comp{bottom:0}body.n-foco{padding-bottom:0}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -1053,7 +1060,7 @@ function demo(st, hoje) {
    ÚNICO lugar com os textos da Ajuda. Ao mudar uma tela, nome de botão ou caminho, atualize aqui.
    ir: { h: '#tela', lanc: aba do Lançar, ctab: aba de Contas, mtab: aba de Metas }. off: função que ainda não existe. */
 const AJUDA = [
-  { t: 'Anotar algo no caderno do casal (Notas)', k: 'nota notas anotar caderno lembrete duvida whatsapp escrever revisar revisada lancada criar lancamento', p: 'Toque em Notas na barra de baixo, escreva em “Escrever uma nota…” e toque em Enviar. A nota aparece com sua foto, nome e hora de Sydney e chega no celular do outro. Use o filtro A revisar, Marcar revisada, ou Criar lançamento (abre o formulário para conferir; os totais só mudam ao salvar, e a nota vira Lançada com atalho para o registro).', ir: { h: '#notas' }, b: 'Abrir Notas' },
+  { t: 'Anotar algo no caderno do casal (Notas)', k: 'nota notas anotar caderno lembrete duvida whatsapp escrever revisar revisada lancada criar lancamento foto print imagem clipe comprovante anexar calculadora', p: 'Toque em Notas na barra de baixo, escreva em “Escrever uma nota…” e toque em Enviar. Para mandar foto ou print, toque no clipe ao lado do campo, escolha a imagem, escreva uma legenda se quiser e toque em Enviar; toque na imagem para abrir em tela cheia e pince para ampliar. A nota aparece com sua foto, nome e hora de Sydney e chega no celular do outro. Use o filtro A revisar, Marcar revisada, ou Criar lançamento (abre o formulário para conferir; os totais só mudam ao salvar, e a nota vira Lançada com atalho para o registro).', ir: { h: '#notas' }, b: 'Abrir Notas' },
   { t: 'Devolver para a reserva um gasto antigo', k: 'repor devolver reserva gasto antigo usou reserva emprestimo interno meta reposicao pendente', p: 'Lançar › Aporte / transferência › “Gastaram da reserva antes e precisam devolver?” (ou Metas › Nova meta, tipo Repor dinheiro usado). Dê um nome, o valor que precisa voltar, a reserva, e escolha “Já saiu antes”: o saldo da reserva não muda agora. A meta aparece em Metas › Repor dinheiro usado com o quanto falta devolver; cada vez que devolverem, toque em Devolver e o valor soma na reserva.', ir: { h: '#metas' }, b: 'Abrir Metas' },
   { t: 'Adicionar ou trocar foto de perfil', k: 'foto perfil avatar imagem selfie trocar vini vinicius madu', p: 'Mais › Perfis › Trocar foto, no bloco da pessoa. A foto aparece na bolinha à direita de cada lançamento; sem foto, aparece M ou V.', ir: { h: '#perfis' }, b: 'Ir para meu perfil' },
   { t: 'Mudar o nome do perfil', k: 'nome perfil renomear vinicius madu', p: 'Mais › Perfis: edite o Nome e toque em Salvar nomes.', ir: { h: '#perfis' }, b: 'Abrir Perfis' },
@@ -1132,7 +1139,8 @@ function buscarAjuda(q, lista) {
 function horaSydney(iso) { try { return new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); } catch (e) { return iso.slice(11, 16); } }
 function addNota(st, texto, p) { p = p || {}; const agora = p.agora || new Date(); const em = agora.toISOString();
   const x = { id: uid('N'), texto: String(texto || '').trim(), em, dia: todayISO(agora), por: p.por || ATOR || null, status: 'revisar', lancId: null, hist: [] };
-  if (!x.texto) return null; touch(x); st.notas = st.notas || []; st.notas.push(x); return x; }
+  if (p.img) x.img = { id: p.img.id, w: p.img.w || 0, h: p.img.h || 0 };
+  if (!x.texto && !x.img) return null; touch(x); st.notas = st.notas || []; st.notas.push(x); return x; }
 function marcarNota(st, id, status, lancId) { const n = byId(st.notas || [], id); if (!n) return null; n.status = status; if (lancId !== undefined) n.lancId = lancId;
   n.hist.push({ em: todayISO(), acao: status === 'lancada' ? 'lançada' : status === 'revisada' ? 'revisada' : 'voltou para a revisar' }); touch(n); return n; }
 // Tira valor, moeda e tipo provável do texto livre ("Café A$ 5 no débito", "Recebi 160 da Ana", "R$ 50,90 farmácia").
@@ -1251,6 +1259,17 @@ async function comprimirImagem(file) {
   }
   throw new Error('Imagem grande demais mesmo comprimida.');
 }
+// Foto/print das Notas: mais resolução que o recibo, para ler o comprovante em tela cheia. Cabe num documento do Firestore (1 MB).
+async function prepararFotoNota(file) {
+  if (!(/^image\//.test(file.type) || /\.(heic|heif|jpe?g|png|webp|gif)$/i.test(file.name || ''))) throw new Error('Escolha uma foto ou um print.');
+  const url = await lerDataURL(file); const img = await new Promise((ok, erro) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => erro(new Error('Não deu para ler essa imagem.')); i.src = url; });
+  for (const [lado, q] of [[2600, 0.82], [2400, 0.75], [2200, 0.7], [2000, 0.66], [1800, 0.6], [1600, 0.55], [1400, 0.5]]) {
+    const k = Math.min(1, lado / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const d = c.toDataURL('image/jpeg', q); if (d.length <= 880000) return { id: F.uid('R'), nome: 'foto-nota.jpg', tipo: 'img', dados: d, tam: d.length, em: hoje, por: F.getAtor(), upd: Date.now(), w: c.width, h: c.height };
+  }
+  throw new Error('Imagem grande demais mesmo comprimida.');
+}
 async function prepararRecibo(file) {
   const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
   let dados;
@@ -1345,7 +1364,7 @@ function applyRemote(snap) {
   for (const d of snap.docs) {
     const b = d.data(); if (!b || !b.o) continue; const key = d.id; const kind = b.k;
     if (kind === 'settings') { if ((b.upd || 0) > (st.settings.upd || 0)) { st.settings = Object.assign({}, b.o); mudou = true; } synced[key] = Math.max(synced[key] || 0, b.upd || 0); continue; }
-    if (kind === 'recibo') { const up = b.upd || 0; synced[key] = Math.max(synced[key] || 0, up); recGet(b.o.id).then(loc => { if (!loc || (loc.upd || 0) < up) return recPut(Object.assign({}, b.o, { upd: up })); }).catch(() => { }); continue; }
+    if (kind === 'recibo') { const up = b.upd || 0; synced[key] = Math.max(synced[key] || 0, up); recGet(b.o.id).then(loc => { if (!loc || (loc.upd || 0) < up) return recPut(Object.assign({}, b.o, { upd: up })).then(hidratarNotaImgs); }).catch(() => { }); continue; }
     if (!st[kind]) continue; const id = key.slice(kind.length + 1);
     const i = st[kind].findIndex(x => x.id === id);
     if (i < 0) { st[kind].push(F.marcarHist(JSON.parse(JSON.stringify(b.o)))); mudou = true; }
@@ -1484,6 +1503,7 @@ function render() {
   const primeiraNotas = v === 'notas' && ui.telaAnt !== 'notas'; ui.telaAnt = v; document.body.classList.toggle('tela-notas', v === 'notas');
   $('#main').innerHTML = fn();
   if (focoNota) { const x = document.getElementById('notatxt'); if (x) { x.focus(); try { x.setSelectionRange(focoNota[0], focoNota[1]); } catch (e) { } } }
+  if (v === 'notas') hidratarNotaImgs();
   if (primeiraNotas) rolarNotas();
   { const nr = F.live(st.notas || []).filter(n => n.status === 'revisar').length; const bd = document.getElementById('nbadge'); if (bd) { bd.textContent = nr > 99 ? '99+' : nr; bd.hidden = !nr; } }
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda', 'recibos', 'invest', 'pagopor', 'meses'].includes(v) ? 'mais' : v)));
@@ -1914,7 +1934,7 @@ function recLigadosHTML(itens) {
 }
 async function carregarAvulsos() {
   const d = document.getElementById('recav'); if (!d) return; let A0 = [];
-  try { A0 = (await recTodos()).filter(r => !r.del && !r.lancId); const ms = [...new Set(A0.filter(r => r.em).map(r => r.em.slice(0, 7)))]; const novo = ms.some(m => !(ui.recMesesAv || []).includes(m)); ui.recMesesAv = ms; if (novo && document.getElementById('recmes') && !document.activeElement.id) { const sel = document.getElementById('recmes'); for (const m of ms) if (![...sel.options].some(o => o.value === m)) sel.add(new Option(F.nomeMes(m), m)); } } catch (e) { d.innerHTML = '<p class="warnline">Este navegador não deixou ler os recibos guardados.</p>'; return; }
+  try { A0 = (await recTodos()).filter(r => !r.del && !r.lancId && !r.notaId); const ms = [...new Set(A0.filter(r => r.em).map(r => r.em.slice(0, 7)))]; const novo = ms.some(m => !(ui.recMesesAv || []).includes(m)); ui.recMesesAv = ms; if (novo && document.getElementById('recmes') && !document.activeElement.id) { const sel = document.getElementById('recmes'); for (const m of ms) if (![...sel.options].some(o => o.value === m)) sel.add(new Option(F.nomeMes(m), m)); } } catch (e) { d.innerHTML = '<p class="warnline">Este navegador não deixou ler os recibos guardados.</p>'; return; }
   A0 = A0.filter(r => recFiltro(r.desc || r.nome, r.em)).sort((a, b) => (a.em || '') < (b.em || '') ? 1 : -1);
   const el = document.getElementById('recav'); if (!el) return;
   el.innerHTML = A0.map(r => `<div class="li"><span>${r.tipo === 'pdf' ? '📄' : '🖼️'} <b>${esc(semExt(r.desc || r.nome))}</b><small>anexado ${r.em ? brDate(r.em) : '—'}${r.data && r.data !== r.em ? ' · recibo de ' + brDate(r.data) : ''}${r.por ? ' · ' + esc(nomePerfil(r.por)) : ''}</small></span><button class="sm" data-act="verRecibo" data-id="${esc(r.id)}" data-l="">Ver</button><button class="sm" data-act="recRenomear" data-id="${esc(r.id)}" data-l="">Renomear</button><button class="sm" data-act="recLigarAvulso" data-id="${esc(r.id)}">Ligar a lançamento</button><button class="sm danger" data-act="tirarAvulso" data-id="${esc(r.id)}">Remover</button></div>`).join('') || '<p class="muted">Nenhum recibo avulso' + (ui.recF && (ui.recF.q || ui.recF.de || ui.recF.ate) ? ' com esses filtros' : '') + '.</p>';
@@ -2289,7 +2309,8 @@ function notaHTML(n) {
   const l = n.lancId ? F.byId(st.lanc, n.lancId) : null; const eu = perfilAtivo(); const meu = n.por && n.por === eu;
   const pill = n.status === 'lancada' ? '<span class="pill ok">Lançada</span>' : n.status === 'revisada' ? '<span class="pill">Revisada</span>' : '<span class="pill warn">A revisar</span>';
   return `<div class="nota${meu ? ' eu' : ''}" id="n-${esc(n.id)}">${avatar(n.por)}<div class="bolha"><div class="n-h"><b>${esc(n.por ? nomePerfil(n.por) : 'Sem autor')}</b><small>${esc(F.horaSydney(n.em))}</small>${pill}</div>
-   <p>${esc(n.texto).replace(/\n/g, '<br>')}</p>
+   ${n.img ? `<button class="n-img" data-act="notaFoto" data-id="${esc(n.img.id)}" aria-label="Abrir imagem em tela cheia" style="${n.img.w && n.img.h ? `aspect-ratio:${n.img.w}/${n.img.h}` : ''}"><img data-rec="${esc(n.img.id)}" alt="Imagem enviada por ${esc(n.por ? nomePerfil(n.por) : 'alguém')}"><span class="n-imgw">Carregando imagem…</span></button>` : ''}
+   ${n.texto ? `<p>${esc(n.texto).replace(/\n/g, '<br>')}</p>` : ''}
    <div class="n-a">${n.status === 'lancada' ? (l ? `<button class="sm" data-act="editar" data-id="${esc(l.id)}">Abrir lançamento · ${A(l.valor, l.moeda)}</button>` : '<small class="muted">O lançamento foi excluído</small>') + `<button class="sm" data-act="notaRev" data-id="${esc(n.id)}" data-v="revisar">Desfazer</button>`
      : `<button class="sm" data-act="notaLanc" data-id="${esc(n.id)}">Criar lançamento</button><button class="sm" data-act="notaRev" data-id="${esc(n.id)}" data-v="${n.status === 'revisada' ? 'revisar' : 'revisada'}">${n.status === 'revisada' ? 'Voltar p/ a revisar' : 'Marcar revisada'}</button>`}
    <button class="sm n-x" data-act="notaDel" data-id="${esc(n.id)}" aria-label="Excluir nota">Excluir</button></div></div></div>`;
@@ -2303,19 +2324,32 @@ function notasView() {
    <p class="muted">Caderno do casal: anote livre. Nada aqui entra nos totais até virar lançamento.</p></section>
    <div class="notas">${L.length ? [...dias.entries()].map(([d, ns]) => `<div class="n-dia"><span>${esc(rotDia(d))}</span></div>${ns.map(notaHTML).join('')}`).join('') : `<p class="muted n-vazio">${f === 'rev' ? 'Nada a revisar. 🎉' : 'Nenhuma nota ainda. Escreva a primeira aqui embaixo.'}</p>`}
    ${f === 'todas' && !dias.has(hoje) && L.length ? '<div class="n-dia"><span>Hoje</span></div><p class="muted n-vazio">Nenhuma nota hoje.</p>' : ''}</div>
-   <div class="n-comp">${quem ? '' : `<div class="n-quem">${escolherPerfilHTML()}</div>`}<textarea id="notatxt" rows="1" placeholder="Escrever uma nota…" aria-label="Escrever uma nota">${esc(ui.notaRasc || '')}</textarea><button class="pri" data-act="notaEnviar" aria-label="Salvar nota">Enviar</button></div>`;
+   <div class="n-comp">${quem ? '' : `<div class="n-quem">${escolherPerfilHTML()}</div>`}${ui.notaImg ? `<div class="n-prev"><img src="${ui.notaImg.dados}" alt="Imagem escolhida"><span>Imagem pronta. Escreva uma legenda se quiser e toque em Enviar.</span><button class="sm" data-act="notaImgX" aria-label="Tirar imagem">✕</button></div>` : ''}<label class="n-clip" aria-label="Enviar foto ou print"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 11.5l-8.6 8.6a5.5 5.5 0 01-7.8-7.8l8.6-8.6a3.7 3.7 0 015.2 5.2l-8.6 8.6a1.8 1.8 0 01-2.6-2.6l8-8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input type="file" accept="image/*" data-notafoto="1" class="vh"></label><textarea id="notatxt" rows="1" placeholder="Escrever uma nota…" aria-label="Escrever uma nota">${esc(ui.notaRasc || '')}</textarea><button class="pri" data-act="notaEnviar" aria-label="Salvar nota">Enviar</button></div>`;
 }
 function notaLancSheet(n) { const g = F.lerNota(n.texto); const t = ui.notaTipo || g.tipo; const v = g.valor ? (g.valor / 100).toFixed(2).replace('.', ',') : '';
   const cats = t === 'receita' ? st.settings.catReceita : st.settings.catDespesa;
-  return `<h3>Criar lançamento da nota</h3><p class="muted">“${esc(n.texto.slice(0, 140))}”</p>
+  return `<h3>Criar lançamento da nota</h3>${n.img ? `<button class="n-img n-img-f" data-act="notaFoto" data-id="${esc(n.img.id)}" aria-label="Abrir o print em tela cheia"><img data-rec="${esc(n.img.id)}" alt="Print da nota"><span class="n-imgw">Carregando…</span></button><p class="muted">Toque no print para ampliar e conferir o valor. O app não lê o valor da imagem: digite abaixo.</p>` : ''}${n.texto ? `<p class="muted">“${esc(n.texto.slice(0, 140))}”</p>` : ''}
   <div class="tabs">${[['despesa', 'Gasto'], ['receita', 'Receita']].map(([k, r]) => `<button class="${t === k ? 'on' : ''}" data-act="notaTipo" data-id="${esc(n.id)}" data-v="${k}">${r}</button>`).join('')}</div>
   <div class="row"><label>Valor<input id="nlv" inputmode="decimal" value="${esc(v)}"></label><label>Moeda<select id="nlm">${opt(['AUD', 'BRL'], g.moeda)}</select></label></div>
   <div class="row"><label>Categoria<select id="nlc">${opt(cats, t === 'receita' ? (n.por === 'Vini' ? 'Salario Vini' : 'Salario Madu') : 'GASTOS VARIÁVEIS')}</select></label><label>Data${dateIn('nld', n.dia)}</label></div>
   <label>${t === 'receita' ? 'Cliente ou serviço' : 'Descrição'}<input id="nldesc" value="${esc(n.texto.slice(0, 80))}"></label>
   ${t === 'receita' ? `<label>Quem recebeu<select id="nlp">${opt([['Madu', nomePerfil('Madu')], ['Vini', nomePerfil('Vini')]], n.por === 'Vini' ? 'Vini' : 'Madu')}</select></label>` : `<div class="row"><label>Situação<select id="nls">${opt([['pago', 'Pago'], ['pendente', 'Pendente']], 'pago')}</select></label>${pagoPorSel('nlpp', '')}</div>`}
   ${g.moeda === 'BRL' ? '<p class="muted">Em R$: sem o valor em A$ ele fica fora dos totais em A$ (dá para completar depois em Editar).</p>' : ''}
+  ${n.img ? '<label class="ck"><input type="checkbox" id="nlrec" checked><span>Anexar o print como recibo deste lançamento</span></label>' : ''}
   <p class="muted">Confira e salve. Os totais só mudam ao salvar; a nota vira <b>Lançada</b> com atalho para este registro.</p>
   <div class="row"><button class="pri" data-act="notaLancOk" data-id="${esc(n.id)}" data-v="${t}">Salvar lançamento</button><button data-act="fechar">Cancelar</button></div>`; }
+// Tela cheia: pinça para zoom (até 5x), arrastar com 1 dedo quando ampliada, toque duplo alterna 1x/2,5x.
+function zoomGestos(d) { const sc = d.querySelector('.nf-sc'); const im = sc && sc.querySelector('img'); if (!im) return;
+  let z = 1, x = 0, y = 0, ini = null, ultimoToque = 0; const lim = () => { const mx = (z - 1) * sc.clientWidth / 2, my = (z - 1) * sc.clientHeight / 2; x = Math.max(-mx, Math.min(mx, x)); y = Math.max(-my, Math.min(my, y)); };
+  const aplica = () => { lim(); im.style.transform = `translate(${x}px,${y}px) scale(${z})`; d.classList.toggle('zoomed', z > 1.01); const b = d.querySelector('[data-act=nfZoom]'); if (b) b.textContent = z > 1.01 ? 'Ajustar à tela' : 'Ampliar'; };
+  d.__zoom = v => { z = v; if (v === 1) { x = 0; y = 0; } aplica(); };
+  const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  sc.addEventListener('touchstart', e => { if (e.touches.length === 2) ini = { d: dist(e.touches), z, x, y }; else if (e.touches.length === 1) { const ag = Date.now(); if (ag - ultimoToque < 300) { d.__zoom(z > 1.01 ? 1 : 2.5); ultimoToque = 0; e.preventDefault(); return; } ultimoToque = ag; ini = { px: e.touches[0].clientX, py: e.touches[0].clientY, x, y, z }; } }, { passive: false });
+  sc.addEventListener('touchmove', e => { if (!ini) return; e.preventDefault(); if (e.touches.length === 2 && ini.d) { z = Math.max(1, Math.min(5, ini.z * dist(e.touches) / ini.d)); aplica(); } else if (e.touches.length === 1 && ini.px !== undefined && z > 1) { x = ini.x + e.touches[0].clientX - ini.px; y = ini.y + e.touches[0].clientY - ini.py; aplica(); } }, { passive: false });
+  sc.addEventListener('touchend', e => { if (!e.touches.length) ini = null; else if (e.touches.length === 1) ini = { px: e.touches[0].clientX, py: e.touches[0].clientY, x, y, z }; });
+  sc.addEventListener('dblclick', () => d.__zoom(z > 1.01 ? 1 : 2.5)); }
+// As imagens ficam no IndexedDB: o balão é desenhado vazio e a imagem entra depois (ou quando chega do outro celular).
+function hidratarNotaImgs() { document.querySelectorAll('.n-img img[data-rec]:not([src]), #sheet img[data-rec]:not([src])').forEach(im => { recGet(im.dataset.rec).then(r => { const w = im.nextElementSibling; if (r && r.dados && !r.del) { im.src = r.dados; im.parentElement.classList.add('ok'); } else if (w) w.textContent = r && r.del ? 'Imagem removida' : 'A imagem ainda não chegou neste aparelho'; }).catch(() => { }); }); }
 function rolarNotas() { requestAnimationFrame(() => { if ((location.hash || '') === '#notas') window.scrollTo(0, document.documentElement.scrollHeight); }); }
 function guardado() {
   const g = reservaGeral(); const R = F.live(st.meta).filter(m => m.tipo === 'reserva' && (!g || m.id !== g.id));
@@ -2494,16 +2528,32 @@ const act = {
   ppSeta: e => { const s = ui.pp, n = +e.dataset.v; s.ref = s.nivel === 'ano' ? F.addMonths(s.ref.slice(0, 4) + '-01-01', 12 * n) : s.nivel === 'mes' ? F.addMonths(s.ref.slice(0, 7) + '-01', n) : F.addDays(s.ref, n); render(); },
   ppAbrir: e => { ui.pp.nivel = e.dataset.n; ui.pp.ref = e.dataset.v; render(); scrollTo(0, 0); },
   notaF: e => { ui.notaF = e.dataset.v; render(); rolarNotas(); },
-  notaEnviar: () => { const t = val('notatxt').trim(); if (!t) return toast('Escreva a nota'); if (!perfilAtivo()) return toast('Escolha quem está escrevendo'); F.addNota(st, t, { por: perfilAtivo() }); ui.notaRasc = ''; if (ui.notaF === 'rev') ui.notaF = 'rev'; save(); rolarNotas(); setTimeout(() => { const x = document.getElementById('notatxt'); if (x) { x.value = ''; x.style.height = ''; } }, 0); },
+  notaImgX: () => { ui.notaImg = null; render(); },
+  notaFoto: async e => { const r = await recGet(e.dataset.id).catch(() => null); const ant = document.getElementById('nfull'); if (ant) ant.remove();
+    const d = document.createElement('div'); d.id = 'nfull'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Imagem em tela cheia');
+    d.innerHTML = r && r.dados && !r.del ? `<div class="nf-bar"><button data-act="nfZoom" class="sm">Ampliar</button><span class="nf-dica">Pince ou toque 2x para ampliar</span><a class="btn sm" href="${r.dados}" download="nota-${esc(r.em || '')}.jpg">Salvar</a><button data-act="nfFechar" class="sm" aria-label="Fechar">✕</button></div><div class="nf-sc"><img draggable="false" src="${r.dados}" alt="Imagem da nota"></div>` : `<div class="nf-bar"><button data-act="nfFechar" class="sm" aria-label="Fechar">✕</button></div><p class="nf-msg">Esta imagem ainda não chegou neste aparelho. Ela aparece quando a sincronização estiver ligada nos dois celulares.</p>`;
+    document.body.appendChild(d); document.body.classList.add('nf-on'); zoomGestos(d); },
+  nfZoom: () => { const d = document.getElementById('nfull'); if (d && d.__zoom) d.__zoom(d.classList.contains('zoomed') ? 1 : 2.5); },
+  nfFechar: () => { const d = document.getElementById('nfull'); if (d) d.remove(); document.body.classList.remove('nf-on'); },
+  notaEnviar: async () => { const t = val('notatxt').trim(); const im = ui.notaImg; if (!t && !im) return toast('Escreva a nota ou escolha uma imagem'); if (!perfilAtivo()) return toast('Escolha quem está escrevendo');
+    if (im) { const rec = Object.assign({}, im, { por: perfilAtivo(), notaId: null, upd: Date.now() }); try { await recPut(rec); } catch (err) { return toast('Não deu para guardar a imagem neste aparelho: ' + err.message); }
+      const n = F.addNota(st, t, { por: perfilAtivo(), img: rec }); rec.notaId = n.id; rec.upd = Date.now(); await recPut(rec).catch(() => { }); ui.notaImg = null; ui.notaRasc = ''; save(); pumpRecibos(); rolarNotas(); setTimeout(() => { const x = document.getElementById('notatxt'); if (x) { x.value = ''; x.style.height = ''; } }, 0); return; }
+    F.addNota(st, t, { por: perfilAtivo() }); ui.notaRasc = ''; if (ui.notaF === 'rev') ui.notaF = 'rev'; save(); rolarNotas(); setTimeout(() => { const x = document.getElementById('notatxt'); if (x) { x.value = ''; x.style.height = ''; } }, 0); },
   notaRev: e => { F.marcarNota(st, e.dataset.id, e.dataset.v, e.dataset.v === 'revisar' ? null : undefined); save(); },
-  notaDel: e => { if (!confirma(e, 'Excluir?')) return; const n = F.byId(st.notas, e.dataset.id); n.del = true; n.hist.push({ em: hoje, acao: 'excluída' }); F.touch(n); save(); toast('Nota excluída'); },
-  notaLanc: e => { ui.notaTipo = null; sheet(notaLancSheet(F.byId(st.notas, e.dataset.id))); },
-  notaTipo: e => { ui.notaTipo = e.dataset.v; sheet(notaLancSheet(F.byId(st.notas, e.dataset.id))); },
+  notaDel: e => { if (!confirma(e, 'Excluir?')) return; const n = F.byId(st.notas, e.dataset.id); n.del = true; n.hist.push({ em: hoje, acao: 'excluída' }); F.touch(n); save();
+    if (n.img) recPut({ id: n.img.id, del: true, notaId: n.id, upd: Date.now() }).then(pumpRecibos).catch(() => { }); toast('Nota excluída'); },
+  notaLanc: e => { ui.notaTipo = null; sheet(notaLancSheet(F.byId(st.notas, e.dataset.id))); hidratarNotaImgs(); },
+  notaTipo: e => { ui.notaTipo = e.dataset.v; sheet(notaLancSheet(F.byId(st.notas, e.dataset.id))); hidratarNotaImgs(); },
   notaLancOk: e => { const n = F.byId(st.notas, e.dataset.id); const v = money('nlv'); if (!v) return toast('Informe o valor'); const moeda = val('nlm'); const t = e.dataset.v;
     const l = t === 'receita' ? F.addLanc(st, { tipo: 'receita', data: val('nld') || n.dia, pessoa: val('nlp') || 'Madu', categoria: val('nlc'), cliente: val('nldesc'), moeda, valor: v, status: 'recebida', realizado: v, dataRecebida: val('nld') || n.dia, notaId: n.id })
       : F.addLanc(st, { tipo: 'despesa', data: val('nld') || n.dia, categoria: val('nlc'), descricao: val('nldesc'), moeda, valor: v, status: val('nls'), realizado: val('nls') === 'pago' ? v : 0, pagoPor: val('nlpp') || null, notaId: n.id });
     if (moeda !== 'AUD' && l.aud === null) l.flags.push('Em ' + moeda + ' sem cotação: fora dos totais em AUD');
-    F.marcarNota(st, n.id, 'lancada', l.id); closeSheet(); save(); toast((t === 'receita' ? 'Receita' : 'Gasto') + ' lançado. Nota marcada como Lançada'); },
+    const anexar = n.img && document.getElementById('nlrec') && document.getElementById('nlrec').checked;
+    F.marcarNota(st, n.id, 'lancada', l.id); closeSheet(); save();
+    if (anexar) recGet(n.img.id).then(r => { if (!r || !r.dados) return toast('Lançado. O print ainda não chegou neste aparelho, então não foi anexado.');
+      const c = { id: F.uid('R'), nome: 'Print da nota ' + brDate(n.dia) + '.jpg', tipo: 'img', dados: r.dados, tam: r.dados.length, em: hoje, por: F.getAtor(), upd: Date.now() };
+      return anexarRecibos(l, [c]).then(() => { salvarQuieto(); pumpRecibos(); }); }).catch(err => toast('Lançado, mas o print não foi anexado: ' + err.message));
+    toast((t === 'receita' ? 'Receita' : 'Gasto') + ' lançado. Nota marcada como Lançada'); },
   itab: e => { ui.itab = e.dataset.v; render(); },
   ipais: e => { ui.ipais = e.dataset.v; render(); },
   mercAtualizar: () => { merc.em = null; buscarMercado(); },
@@ -2641,6 +2691,8 @@ document.addEventListener('input', e => { if (e.target.id === 'notatxt') { ui.no
 document.addEventListener('focusin', e => { if (e.target.id === 'notatxt') document.body.classList.add('n-foco'); });
 document.addEventListener('focusout', e => { if (e.target.id === 'notatxt') setTimeout(() => document.body.classList.remove('n-foco'), 150); });
 document.addEventListener('change', async e => {
+  if (e.target.dataset && e.target.dataset.notafoto && e.target.files.length) { const f = e.target.files[0]; e.target.value = '';
+    try { toast('Preparando imagem…'); ui.notaImg = await prepararFotoNota(f); render(); rolarNotas(); } catch (err) { toast(err.message); } return; }
   if (e.target.id === 'xt') { const w = document.getElementById('xrepo'); if (w) w.hidden = e.target.value !== 'reposicao'; }
   if (e.target.id === 'ppdia' && e.target.value) { ui.pp.ref = e.target.value; render(); return; }
   if (e.target.id === 'fpp') { ui.filtro = Object.assign({}, ui.filtro, { pp: e.target.value }); render(); return; }
@@ -2674,13 +2726,17 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet()
 window.addEventListener('hashchange', () => { if (location.hash !== '#lista') ui.filtro.ids = null; render(); window.scrollTo(0, 0); });
 load(); hoje = F.todayISO(); render();
 setTimeout(() => buscarCotacao(false), 0);
+// Virada do dia em Sydney com o app aberto: Hoje vira Ontem sem precisar fechar o app.
+function conferirVirada() { if (F.todayISO() !== hoje && !document.getElementById('nfull') && document.getElementById('sheet').hidden && !(document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.id !== 'notatxt')) render(); }
+setInterval(conferirVirada, 30000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') conferirVirada(); });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - cotUltima > 30 * 60 * 1000) buscarCotacao(false); });
 setTimeout(iniciarNuvem, 0);
 }
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'e4f0873800'; window.FMV_VER_DATA = '22/12/2026 08:29';
+<script>window.FMV_VER = 'f28db79f2a'; window.FMV_VER_DATA = '22/12/2026 08:42';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
