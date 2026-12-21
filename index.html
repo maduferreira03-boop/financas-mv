@@ -782,7 +782,8 @@ function painel(st, hoje, horizonte) {
 function semanasDoMes(ano, mes, wsDay) {
   const ini = ano + '-' + String(mes).padStart(2, '0') + '-01'; const fim = addDays(addMonths(ini, 1), -1);
   const out = []; let s = weekStart(ini, wsDay); let n = 1;
-  while (s <= fim) { const we = addDays(s, 6); out.push({ n, de: s < ini ? ini : s, ate: we > fim ? fim : we, semanaDe: s, semanaAte: we }); s = addDays(s, 7); n++; }
+  // Semanas INTEIRAS (Madu, 22/12/2026): a semana que cruza dois meses aparece nos dois, com os 7 dias. O total do mês continua pela data de cada lançamento.
+  while (s <= fim) { const we = addDays(s, 6); out.push({ n, de: s, ate: we, semanaDe: s, semanaAte: we, cruza: s < ini || we > fim }); s = addDays(s, 7); n++; }
   return out;
 }
 function resumoPeriodo(st, de, ate, hoje) {
@@ -2079,18 +2080,20 @@ function meses() {
      ${F.semanasDoMes(ano, ui.mes, st.settings.weekStart).map(w => { const x = F.resumoPeriodo(st, w.de, w.ate, hoje); const agora = hoje >= w.de && hoje <= w.ate;
        return `<button class="wk${agora ? ' now' : ''}" data-act="abrirSemana" data-v="${w.n}"><span><b>Semana ${w.n}</b> · ${esc(intervalo(w))}</span>
        <span class="nums"><span>entrou ${A(x.entrou)}</span><span>saiu ${A(x.saiu)}</span><span>falta ${A(x.falta)}</span><span>guardado ${A(x.guardado)}</span></span></button>`; }).join('')}
-     <p class="muted">Semanas de ${st.settings.weekStart === 1 ? 'segunda a domingo' : 'acordo com Ajustes'}, cortadas no limite do mês. Cada lançamento conta no mês da sua data.</p></section>`;
+     <p class="muted">Semanas inteiras, de ${st.settings.weekStart === 1 ? 'segunda a domingo' : 'acordo com Ajustes'}: a que começa num mês e termina no outro aparece nos dois. O total do mês soma cada lançamento pelo mês da sua data.</p></section>`;
   }
   return `<section class="card"><div class="row nav"><button data-act="ano" data-v="-1" aria-label="Ano anterior"${ano <= anoHist() ? ' disabled' : ''}>‹</button><h2>${ano}</h2><button data-act="ano" data-v="1" aria-label="Próximo ano">›</button></div>${ano < anoMin() ? `<p class="muted">Histórico de ${ano}, só consulta: mostra o que foi lançado. Contas recorrentes só entram a partir de ${anoMin()}.</p>` : ''}${grade}</section>${corpo}`;
 }
 function intervalo(w) {
-  const [, m1, d1] = w.de.split('-'), [, m2, d2] = w.ate.split('-');
-  return (+d1) + (m1 === m2 ? '' : ' de ' + F.MESES[+m1 - 1]) + ' a ' + (+d2) + ' de ' + F.MESES[+m2 - 1];
+  const [a1, m1, d1] = w.de.split('-'), [a2, m2, d2] = w.ate.split('-');
+  return (+d1) + (m1 === m2 ? '' : ' de ' + F.MESES[+m1 - 1]) + (a1 === a2 ? '' : ' de ' + a1) + ' a ' + (+d2) + ' de ' + F.MESES[+m2 - 1] + (a1 === a2 ? '' : ' de ' + a2);
 }
 function quadro(r) {
   return `<div class="grid4"><div><span>Entrou</span><b>${A(r.entrou)}</b></div><div><span>Já saiu</span><b>${A(r.saiu)}</b></div><div><span>Falta pagar</span><b>${A(r.falta)}</b></div><div><span>Guardamos</span><b>${A(r.guardado)}</b></div></div>
   ${r.aReceber ? `<p class="muted">Ainda a receber: ${A(r.aReceber)}</p>` : ''}`;
 }
+// A semana que cruza dois meses existe nos dois: ao passar de mês pelas setas, não repetir a mesma semana.
+function semAtualDe() { const w = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart).find(x => x.n === ui.semN); return w ? w.de : null; }
 function semanaDoMes(ano, mes, n) {
   const w = F.semanasDoMes(ano, mes, st.settings.weekStart).find(x => x.n === n); if (!w) { ui.semN = null; return meses(); }
   const r = F.resumoPeriodo(st, w.de, w.ate, hoje); const contemHoje = hoje >= w.semanaDe && hoje <= w.semanaAte;
@@ -2401,8 +2404,8 @@ const act = {
   abrirMes: e => { ui.mes = +e.dataset.v; ui.semN = null; render(); },
   abrirSemana: e => { ui.semN = +e.dataset.v; render(); window.scrollTo(0, 0); },
   voltarMes: () => { ui.semN = null; render(); },
-  semPrev: () => { if (ui.semN > 1) ui.semN--; else { if (ui.mes === 1 && (ui.ano || anoPadrao()) <= anoHist()) return toast('Não há registros antes de ' + anoHist()); if (ui.mes === 1) { ui.mes = 12; ui.ano = (ui.ano || anoPadrao()) - 1; } else ui.mes--; ui.semN = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart).length; } render(); },
-  semNext: () => { const n = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart).length; if (ui.semN < n) ui.semN++; else { if (ui.mes === 12) { ui.mes = 1; ui.ano = (ui.ano || anoPadrao()) + 1; } else ui.mes++; ui.semN = 1; } render(); },
+  semPrev: () => { const atual = semAtualDe(); if (ui.semN > 1) ui.semN--; else { if (ui.mes === 1 && (ui.ano || anoPadrao()) <= anoHist()) return toast('Não há registros antes de ' + anoHist()); if (ui.mes === 1) { ui.mes = 12; ui.ano = (ui.ano || anoPadrao()) - 1; } else ui.mes--; const W = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart); ui.semN = W.length; if (W[W.length - 1].de === atual && W.length > 1) ui.semN--; } render(); },
+  semNext: () => { const atual = semAtualDe(); const n = F.semanasDoMes(ui.ano || anoPadrao(), ui.mes, st.settings.weekStart).length; if (ui.semN < n) ui.semN++; else { if (ui.mes === 12) { ui.mes = 1; ui.ano = (ui.ano || anoPadrao()) + 1; } else ui.mes++; ui.semN = 1; const W = F.semanasDoMes(ui.ano, ui.mes, st.settings.weekStart); if (W[0].de === atual && W.length > 1) ui.semN = 2; } render(); },
   novaReceita: () => sheet(formReceita(dataNaSemana())),
   novaDespesa: () => sheet(formDespesa(dataNaSemana())),
   novaConta: () => { ui.novaData = dataNaSemana(); sheet(compForm(null)); ui.novaData = null; },
@@ -2755,7 +2758,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = '1b89581920'; window.FMV_VER_DATA = '22/12/2026 10:02';
+<script>window.FMV_VER = 'd62b17b6ba'; window.FMV_VER_DATA = '22/12/2026 10:07';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
