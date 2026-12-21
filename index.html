@@ -157,6 +157,8 @@ body.tela-notas{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
 #nfull .nf-sc{flex:1;overflow:auto;-webkit-overflow-scrolling:touch;display:flex;align-items:center;justify-content:center}#nfull img{max-width:100%;max-height:100%;object-fit:contain}
 #nfull .nf-sc{touch-action:none;overflow:hidden}#nfull img{transform-origin:center center;will-change:transform;user-select:none;-webkit-user-select:none}.nf-dica{flex:1;color:#aab4d8;font-size:12px;align-self:center}
 .n-img-f{max-height:260px;margin-bottom:6px}.bolha .n-img{max-height:360px}#nfull .nf-msg{color:#fff;padding:20px}body.nf-on{overflow:hidden}
+.nota .n-a{display:none}.nota.aberta .n-a{display:flex;margin-top:4px}.nota.aberta .bolha{box-shadow:0 0 0 2px #3fc7c0}.bolha{cursor:pointer}
+.n-mais{margin-left:auto;background:none;border:0;color:#8e9bc9;font-size:20px;line-height:1;padding:0 2px 0 8px;min-height:28px;cursor:pointer}.n-h .pill{margin-left:auto}.n-h .pill+.n-mais{margin-left:4px}.n-atalho{margin-top:4px}
 body.n-foco nav{display:none}body.n-foco .n-comp{bottom:0}body.n-foco{padding-bottom:0}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -2308,9 +2310,11 @@ function rotDia(d) { if (d === hoje) return 'Hoje'; if (d === F.addDays(hoje, -1
 function notaHTML(n) {
   const l = n.lancId ? F.byId(st.lanc, n.lancId) : null; const eu = perfilAtivo(); const meu = n.por && n.por === eu;
   const pill = n.status === 'lancada' ? '<span class="pill ok">Lançada</span>' : n.status === 'revisada' ? '<span class="pill">Revisada</span>' : '<span class="pill warn">A revisar</span>';
-  return `<div class="nota${meu ? ' eu' : ''}" id="n-${esc(n.id)}">${avatar(n.por)}<div class="bolha"><div class="n-h"><b>${esc(n.por ? nomePerfil(n.por) : 'Sem autor')}</b><small>${esc(F.horaSydney(n.em))}</small>${pill}</div>
+  const ab = ui.notaAberta === n.id;
+  return `<div class="nota${meu ? ' eu' : ''}${ab ? ' aberta' : ''}" id="n-${esc(n.id)}">${avatar(n.por)}<div class="bolha" data-act="notaAbrir" data-id="${esc(n.id)}"><div class="n-h"><b>${esc(n.por ? nomePerfil(n.por) : 'Sem autor')}</b><small>${esc(F.horaSydney(n.em))}</small>${pill}<button class="n-mais" data-act="notaAbrir" data-id="${esc(n.id)}" aria-label="Opções da nota" aria-expanded="${ab}">⋯</button></div>
    ${n.img ? `<button class="n-img" data-act="notaFoto" data-id="${esc(n.img.id)}" aria-label="Abrir imagem em tela cheia" style="${n.img.w && n.img.h ? `aspect-ratio:${n.img.w}/${n.img.h}` : ''}"><img data-rec="${esc(n.img.id)}" alt="Imagem enviada por ${esc(n.por ? nomePerfil(n.por) : 'alguém')}"><span class="n-imgw">Carregando imagem…</span></button>` : ''}
    ${n.texto ? `<p>${esc(n.texto).replace(/\n/g, '<br>')}</p>` : ''}
+   ${n.status === 'lancada' && l && !ab ? `<div class="n-atalho"><button class="sm" data-act="editar" data-id="${esc(l.id)}">Abrir lançamento · ${A(l.valor, l.moeda)}</button></div>` : ''}
    <div class="n-a">${n.status === 'lancada' ? (l ? `<button class="sm" data-act="editar" data-id="${esc(l.id)}">Abrir lançamento · ${A(l.valor, l.moeda)}</button>` : '<small class="muted">O lançamento foi excluído</small>') + `<button class="sm" data-act="notaRev" data-id="${esc(n.id)}" data-v="revisar">Desfazer</button>`
      : `<button class="sm" data-act="notaLanc" data-id="${esc(n.id)}">Criar lançamento</button><button class="sm" data-act="notaRev" data-id="${esc(n.id)}" data-v="${n.status === 'revisada' ? 'revisar' : 'revisada'}">${n.status === 'revisada' ? 'Voltar p/ a revisar' : 'Marcar revisada'}</button>`}
    <button class="sm n-x" data-act="notaDel" data-id="${esc(n.id)}" aria-label="Excluir nota">Excluir</button></div></div></div>`;
@@ -2528,6 +2532,10 @@ const act = {
   ppSeta: e => { const s = ui.pp, n = +e.dataset.v; s.ref = s.nivel === 'ano' ? F.addMonths(s.ref.slice(0, 4) + '-01-01', 12 * n) : s.nivel === 'mes' ? F.addMonths(s.ref.slice(0, 7) + '-01', n) : F.addDays(s.ref, n); render(); },
   ppAbrir: e => { ui.pp.nivel = e.dataset.n; ui.pp.ref = e.dataset.v; render(); scrollTo(0, 0); },
   notaF: e => { ui.notaF = e.dataset.v; render(); rolarNotas(); },
+  notaAbrir: e => { const id = e.dataset.id; const ab = ui.notaAberta === id ? null : id; ui.notaAberta = ab;
+    document.querySelectorAll('.nota.aberta').forEach(x => { x.classList.remove('aberta'); const b = x.querySelector('.n-mais'); if (b) b.setAttribute('aria-expanded', 'false'); });
+    if (ab) { const el = document.getElementById('n-' + id); if (el) { el.classList.add('aberta'); const b = el.querySelector('.n-mais'); if (b) b.setAttribute('aria-expanded', 'true'); const at = el.querySelector('.n-atalho'); if (at) at.hidden = true; } }
+    document.querySelectorAll('.nota:not(.aberta) .n-atalho').forEach(x => x.hidden = false); },
   notaImgX: () => { ui.notaImg = null; render(); },
   notaFoto: async e => { const r = await recGet(e.dataset.id).catch(() => null); const ant = document.getElementById('nfull'); if (ant) ant.remove();
     const d = document.createElement('div'); d.id = 'nfull'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', 'Imagem em tela cheia');
@@ -2539,7 +2547,7 @@ const act = {
     if (im) { const rec = Object.assign({}, im, { por: perfilAtivo(), notaId: null, upd: Date.now() }); try { await recPut(rec); } catch (err) { return toast('Não deu para guardar a imagem neste aparelho: ' + err.message); }
       const n = F.addNota(st, t, { por: perfilAtivo(), img: rec }); rec.notaId = n.id; rec.upd = Date.now(); await recPut(rec).catch(() => { }); ui.notaImg = null; ui.notaRasc = ''; save(); pumpRecibos(); rolarNotas(); setTimeout(() => { const x = document.getElementById('notatxt'); if (x) { x.value = ''; x.style.height = ''; } }, 0); return; }
     F.addNota(st, t, { por: perfilAtivo() }); ui.notaRasc = ''; if (ui.notaF === 'rev') ui.notaF = 'rev'; save(); rolarNotas(); setTimeout(() => { const x = document.getElementById('notatxt'); if (x) { x.value = ''; x.style.height = ''; } }, 0); },
-  notaRev: e => { F.marcarNota(st, e.dataset.id, e.dataset.v, e.dataset.v === 'revisar' ? null : undefined); save(); },
+  notaRev: e => { F.marcarNota(st, e.dataset.id, e.dataset.v, e.dataset.v === 'revisar' ? null : undefined); ui.notaAberta = null; save(); },
   notaDel: e => { if (!confirma(e, 'Excluir?')) return; const n = F.byId(st.notas, e.dataset.id); n.del = true; n.hist.push({ em: hoje, acao: 'excluída' }); F.touch(n); save();
     if (n.img) recPut({ id: n.img.id, del: true, notaId: n.id, upd: Date.now() }).then(pumpRecibos).catch(() => { }); toast('Nota excluída'); },
   notaLanc: e => { ui.notaTipo = null; sheet(notaLancSheet(F.byId(st.notas, e.dataset.id))); hidratarNotaImgs(); },
@@ -2549,7 +2557,7 @@ const act = {
       : F.addLanc(st, { tipo: 'despesa', data: val('nld') || n.dia, categoria: val('nlc'), descricao: val('nldesc'), moeda, valor: v, status: val('nls'), realizado: val('nls') === 'pago' ? v : 0, pagoPor: val('nlpp') || null, notaId: n.id });
     if (moeda !== 'AUD' && l.aud === null) l.flags.push('Em ' + moeda + ' sem cotação: fora dos totais em AUD');
     const anexar = n.img && document.getElementById('nlrec') && document.getElementById('nlrec').checked;
-    F.marcarNota(st, n.id, 'lancada', l.id); closeSheet(); save();
+    F.marcarNota(st, n.id, 'lancada', l.id); ui.notaAberta = null; closeSheet(); save();
     if (anexar) recGet(n.img.id).then(r => { if (!r || !r.dados) return toast('Lançado. O print ainda não chegou neste aparelho, então não foi anexado.');
       const c = { id: F.uid('R'), nome: 'Print da nota ' + brDate(n.dia) + '.jpg', tipo: 'img', dados: r.dados, tam: r.dados.length, em: hoje, por: F.getAtor(), upd: Date.now() };
       return anexarRecibos(l, [c]).then(() => { salvarQuieto(); pumpRecibos(); }); }).catch(err => toast('Lançado, mas o print não foi anexado: ' + err.message));
@@ -2736,7 +2744,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'f28db79f2a'; window.FMV_VER_DATA = '22/12/2026 08:42';
+<script>window.FMV_VER = '935805164d'; window.FMV_VER_DATA = '22/12/2026 08:48';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
