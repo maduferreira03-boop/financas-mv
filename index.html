@@ -76,7 +76,7 @@ table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px;borde
 .scroll{overflow-x:auto}.scroll td,.scroll th{white-space:nowrap;font-variant-numeric:tabular-nums}
 details{margin:8px 0}summary{cursor:pointer;color:var(--yel);min-height:32px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#0b1433;border-top:1px solid #26346e;display:grid;grid-template-columns:repeat(6,1fr);padding-bottom:env(safe-area-inset-bottom);z-index:5}
-nav a{color:#a9b3d6;text-decoration:none;text-align:center;font-size:12px;padding:8px 2px;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav a{color:#a9b3d6;text-decoration:none;text-align:center;font-size:12px;padding:8px 2px;position:relative;min-height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 nav a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2}nav a.on{color:#4fc1c6}
 #sheet{position:fixed;inset:0;background:rgba(5,9,25,.6);z-index:10;display:flex;align-items:flex-end;justify-content:center}#sheet[hidden]{display:none}
 #sheet .in{background:var(--bg2);width:100%;max-width:640px;max-height:88vh;overflow:auto;border-radius:18px 18px 0 0;padding:16px 16px calc(20px + env(safe-area-inset-bottom))}
@@ -138,6 +138,19 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 .menu-l{display:grid;gap:8px;margin:10px 0}.menu-l button{min-height:46px;text-align:start;padding-inline:14px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 .pp-l{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid rgba(255,255,255,.08);border-radius:0;padding:10px 0;color:inherit;font:inherit}.pp-l>span{display:inline-block}.pp-l>span small{display:block;color:var(--mut)}.pp-l>b{float:right}.pp-l .bar{margin-top:6px}.pp-niv{margin:12px 0}
+
+.nav-n i{position:absolute;top:4px;left:calc(50% + 6px);min-width:16px;height:16px;border-radius:8px;background:#e0a33a;color:#1a1200;font:700 10px/16px system-ui;font-style:normal;padding:0 4px}
+.notas-top{padding:4px 2px 0}.notas-top .chips{margin-bottom:4px}.notas-top p{margin:0 0 6px;font-size:13px}
+.notas{padding-bottom:12px}.n-dia{text-align:center;margin:14px 0 8px}.n-dia span{background:#1b2757;color:#c8d2f5;font-size:12px;font-weight:700;padding:3px 12px;border-radius:99px}
+.nota{display:flex;gap:8px;align-items:flex-start;margin:8px 0}.nota .av{flex:0 0 auto;margin-top:2px}.nota.eu{flex-direction:row-reverse}
+.bolha{background:#16224f;border:1px solid #26346e;border-radius:16px;border-top-left-radius:4px;padding:8px 12px;max-width:84%;min-width:55%}.nota.eu .bolha{background:#123c48;border-color:#1f5a63;border-radius:16px;border-top-right-radius:4px}
+.n-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.n-h small{color:var(--mut)}.n-h .pill{margin-left:auto;font-size:11px}
+.bolha p{margin:4px 0 6px;white-space:normal;overflow-wrap:anywhere}.n-a{display:flex;flex-wrap:wrap;gap:6px}.n-a .sm{font-size:12px;padding:4px 10px;min-height:32px}.n-x{opacity:.7}
+.n-vazio{text-align:center}
+.n-comp{position:sticky;bottom:calc(64px + env(safe-area-inset-bottom));display:flex;gap:8px;align-items:flex-end;background:var(--bg);padding:8px 0 10px;border-top:1px solid #26346e;z-index:4;flex-wrap:wrap}
+.n-comp textarea{flex:1;min-height:44px;max-height:140px;resize:none;border-radius:22px;padding:10px 14px;font:inherit}.n-comp>button{border-radius:22px;min-height:44px}.n-quem{flex-basis:100%}
+body.tela-notas{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+body.n-foco nav{display:none}body.n-foco .n-comp{bottom:0}body.n-foco{padding-bottom:0}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
@@ -148,9 +161,9 @@ textarea{font-family:ui-monospace,monospace;font-size:13px}
 <nav>
 <a href="#inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Início</a>
 <a href="#lancar"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Lançar</a>
+<a href="#notas" class="nav-n"><svg viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M8 10h8M8 14h8M8 18h5"/></svg>Notas<i id="nbadge" hidden></i></a>
 <a href="#guardado"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a4 4 0 0 1 8 0v2M12 12v3"/></svg>Guardado</a>
 <a href="#contas"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>Contas</a>
-<a href="#meses"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h2M14 14h2M8 17h2"/></svg>Meses</a>
 <a href="#mais"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>Mais</a>
 </nav>
 <div id="sheet" hidden><div class="in"></div></div>
@@ -257,7 +270,7 @@ function newState() {
       ],
       lembretesPadrao: [3, 0], cotacao: null, anoInicial: 2027, catReserva: CAT_RESERVA.map(x => x[1]), upd: 0
     },
-    lanc: [], comp: [], oc: [], plano: [], meta: [], fech: [], imports: [], inv: []
+    lanc: [], comp: [], oc: [], plano: [], meta: [], fech: [], imports: [], inv: [], notas: []
   };
 }
 function migrate(s) {
@@ -991,7 +1004,7 @@ async function gerarBackup(st) {
   const dados = JSON.stringify(st);
   return JSON.stringify({ app: 'financas-madu-vini', schema: SCHEMA, exportadoEm: new Date().toISOString(), contagem: contagem(st), sha256: await sha256(dados), dados: st });
 }
-function contagem(st) { return { investimentos: live(st.inv || []).length, lancamentos: live(st.lanc).length, contas: live(st.comp).length, vencimentos: st.oc.length, planos: live(st.plano).length, metas: live(st.meta).length, fechamentos: st.fech.length }; }
+function contagem(st) { return { notas: live(st.notas || []).length, investimentos: live(st.inv || []).length, lancamentos: live(st.lanc).length, contas: live(st.comp).length, vencimentos: st.oc.length, planos: live(st.plano).length, metas: live(st.meta).length, fechamentos: st.fech.length }; }
 async function verificarBackup(txt) {
   let b; try { b = JSON.parse(txt); } catch (e) { return { ok: false, erro: 'Arquivo não é JSON válido.' }; }
   if (b.app !== 'financas-madu-vini' || !b.dados) return { ok: false, erro: 'Não é um backup deste app.' };
@@ -1040,6 +1053,7 @@ function demo(st, hoje) {
    ÚNICO lugar com os textos da Ajuda. Ao mudar uma tela, nome de botão ou caminho, atualize aqui.
    ir: { h: '#tela', lanc: aba do Lançar, ctab: aba de Contas, mtab: aba de Metas }. off: função que ainda não existe. */
 const AJUDA = [
+  { t: 'Anotar algo no caderno do casal (Notas)', k: 'nota notas anotar caderno lembrete duvida whatsapp escrever revisar revisada lancada criar lancamento', p: 'Toque em Notas na barra de baixo, escreva em “Escrever uma nota…” e toque em Enviar. A nota aparece com sua foto, nome e hora de Sydney e chega no celular do outro. Use o filtro A revisar, Marcar revisada, ou Criar lançamento (abre o formulário para conferir; os totais só mudam ao salvar, e a nota vira Lançada com atalho para o registro).', ir: { h: '#notas' }, b: 'Abrir Notas' },
   { t: 'Devolver para a reserva um gasto antigo', k: 'repor devolver reserva gasto antigo usou reserva emprestimo interno meta reposicao pendente', p: 'Lançar › Aporte / transferência › “Gastaram da reserva antes e precisam devolver?” (ou Metas › Nova meta, tipo Repor dinheiro usado). Dê um nome, o valor que precisa voltar, a reserva, e escolha “Já saiu antes”: o saldo da reserva não muda agora. A meta aparece em Metas › Repor dinheiro usado com o quanto falta devolver; cada vez que devolverem, toque em Devolver e o valor soma na reserva.', ir: { h: '#metas' }, b: 'Abrir Metas' },
   { t: 'Adicionar ou trocar foto de perfil', k: 'foto perfil avatar imagem selfie trocar vini vinicius madu', p: 'Mais › Perfis › Trocar foto, no bloco da pessoa. A foto aparece na bolinha à direita de cada lançamento; sem foto, aparece M ou V.', ir: { h: '#perfis' }, b: 'Ir para meu perfil' },
   { t: 'Mudar o nome do perfil', k: 'nome perfil renomear vinicius madu', p: 'Mais › Perfis: edite o Nome e toque em Salvar nomes.', ir: { h: '#perfis' }, b: 'Abrir Perfis' },
@@ -1055,7 +1069,7 @@ const AJUDA = [
   { t: 'Editar, excluir ou mudar de semana um lançamento', k: 'editar alterar corrigir excluir apagar mover semana lancamento', p: 'Início › Gastos da semana › Editar, ou Mais › Lançamentos e toque no lançamento. Excluir pede um segundo toque; Mover leva para a semana anterior ou a próxima.', ir: { h: '#lista' }, b: 'Abrir Lançamentos' },
   { t: 'Ver os gastos da semana', k: 'semana gastos resumo quanto gastei pago a pagar saldo', p: 'Início › Resumo da semana. Use as setas para trocar de semana e toque em Gastos para ver a lista.', ir: { h: '#inicio' }, b: 'Abrir Início' },
   { t: 'Ver o que recebemos na semana', k: 'recebido semana receitas entrou', p: 'Início › toque no card Recebido na semana.', ir: { h: '#inicio' }, b: 'Abrir Início' },
-  { t: 'Ver gastos por mês e por semana', k: 'mes meses semana calendario mensal', p: 'Meses › escolha o mês › toque numa semana.', ir: { h: '#meses' }, b: 'Abrir Meses' },
+  { t: 'Ver gastos por mês e por semana', k: 'mes meses semana calendario mensal', p: 'Mais › Meses › escolha o mês › toque numa semana.', ir: { h: '#meses' }, b: 'Abrir Meses' },
   { t: 'Ver gastos por categoria (ex.: gastos variáveis)', k: 'categoria relatorio grafico gastos variaveis total porcentagem', p: 'Mais › Relatórios › Gastos por categoria. Toque numa categoria para ver cada compra.', ir: { h: '#relatorios' }, b: 'Abrir Relatórios' },
   { t: 'Criar uma meta', k: 'meta nova criar objetivo compra futura iphone', p: 'Mais › Metas e compras › + Nova meta ou reserva.', ir: { h: '#metas', mtab: 'and' }, b: 'Abrir Metas' },
   { t: 'Editar uma meta', k: 'editar meta alterar ajustar valor alvo nome', p: 'Mais › Metas e compras › no card da meta, toque em Ajustar.', ir: { h: '#metas', mtab: 'and' }, b: 'Abrir Metas' },
@@ -1112,6 +1126,21 @@ function buscarAjuda(q, lista) {
 
 /* ---------- investimentos ---------- */
 // inv: { id, nome, onde, pais: 'AU'|'BR'|'EX', moeda: 'AUD'|'BRL'|'USD', quem, aplicado, atual, dataValor, desde, notas, hist, del, upd }
+/* ---------- Notas (caderno do casal) — Madu 22/12/2026 ----------
+   nota: { id, texto, em (ISO UTC), dia (data em Sydney), por ('Madu'|'Vini'|null), status 'revisar'|'revisada'|'lancada', lancId, hist, upd, del }.
+   Nota nunca entra em total: só o lançamento criado a partir dela. */
+function horaSydney(iso) { try { return new Intl.DateTimeFormat('pt-BR', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso)); } catch (e) { return iso.slice(11, 16); } }
+function addNota(st, texto, p) { p = p || {}; const agora = p.agora || new Date(); const em = agora.toISOString();
+  const x = { id: uid('N'), texto: String(texto || '').trim(), em, dia: todayISO(agora), por: p.por || ATOR || null, status: 'revisar', lancId: null, hist: [] };
+  if (!x.texto) return null; touch(x); st.notas = st.notas || []; st.notas.push(x); return x; }
+function marcarNota(st, id, status, lancId) { const n = byId(st.notas || [], id); if (!n) return null; n.status = status; if (lancId !== undefined) n.lancId = lancId;
+  n.hist.push({ em: todayISO(), acao: status === 'lancada' ? 'lançada' : status === 'revisada' ? 'revisada' : 'voltou para a revisar' }); touch(n); return n; }
+// Tira valor, moeda e tipo provável do texto livre ("Café A$ 5 no débito", "Recebi 160 da Ana", "R$ 50,90 farmácia").
+function lerNota(texto) { const t = String(texto || ''); let moeda = /R\$|reais|\bbrl\b/i.test(t) ? 'BRL' : 'AUD';
+  const m = t.match(/(?:A\$|R\$|US\$|\$)\s*(\d{1,3}(?:\.\d{3})*(?:,\d{1,2})?|\d+(?:[.,]\d{1,2})?)/i) || t.match(/(\d{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d+[.,]\d{1,2}|\d+)(?!\s*(?:\/|h\b|x\b|%|º|ª))/);
+  let valor = null; if (m) { let s = m[1]; if (/\.\d{3}/.test(s) && !/,\d{1,2}$/.test(s)) s = s.replace(/\./g, ''); else if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); valor = Math.round(parseFloat(s) * 100); if (!isFinite(valor)) valor = null; }
+  const tipo = /\b(recebi|recebeu|recebemos|caiu na conta|salário|salario|freela|pagaram|pagou pra (mim|gente))\b/i.test(t) ? 'receita' : 'despesa';
+  return { valor, moeda, tipo }; }
 function addInv(st, d) { const x = Object.assign({ id: uid('I'), nome: '', onde: '', pais: 'AU', moeda: 'AUD', quem: 'Casal', aplicado: 0, atual: 0, dataValor: todayISO(), desde: todayISO(), notas: '', hist: [] }, d);
   x.hist.push({ em: todayISO(), acao: 'criado', aplicado: x.aplicado, atual: x.atual }); touch(x); st.inv = st.inv || []; st.inv.push(x); return x; }
 function aportarInv(st, id, valor, data) { const x = byId(st.inv || [], id); if (!x || !(valor > 0)) return null; x.aplicado += valor; x.atual += valor; x.dataValor = data || todayISO(); x.hist.push({ em: data || todayISO(), acao: 'aporte', valor }); touch(x); return x; }
@@ -1131,7 +1160,7 @@ function lerSerieCambio(j) { if (!Array.isArray(j)) return null; const out = {};
   for (const q of ['BRL', 'USD']) { const L = j.filter(x => x && x.quote === q && x.rate > 0).sort((a, b) => a.date < b.date ? -1 : 1); if (!L.length) continue; const u = L[L.length - 1]; const alvo = addDays(u.date, -7);
     const ant = L.filter(x => x.date <= alvo).slice(-1)[0] || L[0]; out[q] = { valor: Number(u.rate), data: u.date, antes: Number(ant.rate), dataAntes: ant.date, var: ant.rate ? (u.rate - ant.rate) / ant.rate : null }; }
   return out.BRL || out.USD ? out : null; }
-const api = { AJUDA, addInv, aportarInv, resgatarInv, atualizarInv, paraAUD, deAUD, resumoInv, lerSGS, lerSerieCambio, buscarAjuda, CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch, setAtor, getAtor, marcarHist, autoria,
+const api = { AJUDA, addNota, marcarNota, lerNota, horaSydney, addInv, aportarInv, resgatarInv, atualizarInv, paraAUD, deAUD, resumoInv, lerSGS, lerSerieCambio, buscarAjuda, CAT_DESPESA, CAT_RECEITA, CAT_RESERVA, semanasDoMes, resumoPeriodo, inicioPlano, anoInicial, guardarDinheiro, foraDoSaldo, proximasDatas, candidatosRepeticao, repetirLanc, valorOcComProximas, pausarComp, retomarComp, emBRL, lerCotacao, definirCotacao, COT_URL, inicialMeta, SCHEMA, TZ, parseMoney, fmt, todayISO, addDays, addMonths, diffDays, weekStart, monthKey, fmtBR, parseBR, nomeMes, MESES, uid, newState, migrate, live, byId, touch, setAtor, getAtor, marcarHist, autoria,
   addLanc, realAUD, planAUD, efeitoCaixa, receber, adiarReceita, aReceber, addComp, datasVenc, rotuloFreq, freqPassos, gerarOcorrencias, pagoOc, statusOc, restanteOc, pagarOc, reagendarOc, definirValorOc,
   cancelarComp, vencimentos, lembretesHoje, compraParcelada, pagarParcela, resumoPlano, addMeta, aportar, saldoMeta, resumoSemana, recebimentosReceita, progressoMeta, ajustarIphone, ligarIphoneReserva, corrigirDatas2026, DATAS_2026, corrigirSaldo, desfazerAjuste, renomearMeta, excluirMeta, inicialMeta, metaConcluida, conclusaoMeta, quitarMeta, ultimoPagamentoMeta, ajustarMetas2026, sugestaoSemanal, divergenciaMeta,
   painel, proximaEntrada, relatorio, periodo, evolucaoMetas, pendenciasSemana, fecharSemana, reabrirSemana, saldoContasEsperado, prepararImportacao, aplicarImportacao, removerOrigem,
@@ -1191,7 +1220,7 @@ function save() {
 }
 function entities() {
   const out = [['settings~main', st.settings]];
-  for (const k of ['lanc', 'comp', 'oc', 'plano', 'meta', 'fech', 'inv']) for (const o of st[k] || []) out.push([k + '~' + o.id, o]);
+  for (const k of ['lanc', 'comp', 'oc', 'plano', 'meta', 'fech', 'inv', 'notas']) for (const o of st[k] || []) out.push([k + '~' + o.id, o]);
   return out;
 }
 /* ---------- recibos e comprovantes ----------
@@ -1443,7 +1472,7 @@ async function baixar(nome, texto, tipo) {
 }
 
 /* ---------- telas ---------- */
-const VIEWS = { pagopor: pagoPorView, invest, recibos: recibosView, ajuda, perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
+const VIEWS = { notas: notasView, pagopor: pagoPorView, invest, recibos: recibosView, ajuda, perfis: perfisView, meses, guardado, inicio, lancar, contas, metas, mais, fechar, relatorios, semana, lista, importar, backup, ajustes, parcelas, auditoria, sync: syncView };
 function render() {
   hoje = F.todayISO(); F.setAtor(perfilAtivo()); F.gerarOcorrencias(st, hoje);
   if (ui.resRef) { const fim = F.addDays(F.weekStart(ui.resRef, st.settings.weekStart), 6); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
@@ -1451,8 +1480,13 @@ function render() {
   if (ui.ano && ui.mes) { const fim = F.addDays(F.addMonths(ui.ano + '-' + String(ui.mes).padStart(2, '0') + '-01', 1), -1); if (fim > hoje) F.gerarOcorrencias(st, hoje, F.diffDays(hoje, fim) + 7); }
   const v = (location.hash || '#inicio').slice(1); const fn = VIEWS[v] || inicio;
   if (v === 'lancar' && ui.ultimaTela !== 'lancar') { ui.lancTab = ui.lancProx || 'gasto'; ui.lancProx = null; } ui.ultimaTela = v;
+  const ae = document.activeElement; const focoNota = ae && ae.id === 'notatxt' ? [ae.selectionStart, ae.selectionEnd] : null;
+  const primeiraNotas = v === 'notas' && ui.telaAnt !== 'notas'; ui.telaAnt = v; document.body.classList.toggle('tela-notas', v === 'notas');
   $('#main').innerHTML = fn();
-  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda', 'recibos', 'invest', 'pagopor'].includes(v) ? 'mais' : v)));
+  if (focoNota) { const x = document.getElementById('notatxt'); if (x) { x.focus(); try { x.setSelectionRange(focoNota[0], focoNota[1]); } catch (e) { } } }
+  if (primeiraNotas) rolarNotas();
+  { const nr = F.live(st.notas || []).filter(n => n.status === 'revisar').length; const bd = document.getElementById('nbadge'); if (bd) { bd.textContent = nr > 99 ? '99+' : nr; bd.hidden = !nr; } }
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#' + (['fechar', 'relatorios', 'semana', 'lista', 'importar', 'backup', 'ajustes', 'parcelas', 'auditoria', 'sync', 'metas', 'cotacao', 'perfis', 'ajuda', 'recibos', 'invest', 'pagopor', 'meses'].includes(v) ? 'mais' : v)));
   const demo = st.lanc.some(l => l.origem === 'demo' && !l.del);
   $('#demo').hidden = !demo; badge();
 }
@@ -1921,7 +1955,7 @@ function fotoPequena(file) { return new Promise((ok, erro) => { const r = new Fi
   const t = 160, c = document.createElement('canvas'); c.width = c.height = t; const lado = Math.min(img.width, img.height);
   c.getContext('2d').drawImage(img, (img.width - lado) / 2, (img.height - lado) / 2, lado, lado, 0, 0, t, t); ok(c.toDataURL('image/jpeg', 0.8)); }; img.src = r.result; }; r.readAsDataURL(file); }); }
 function mais() {
-  const links = [['#fechar', 'Fechamento semanal', 'Cinco passos para conferir a semana'], ['#semana', 'Visão da semana', 'Tudo de segunda a domingo'], ['#relatorios', 'Relatórios', 'Planejado × realizado, por pessoa e categoria'],
+  const links = [['#meses', 'Meses', 'O ano mês a mês e cada semana'], ['#fechar', 'Fechamento semanal', 'Cinco passos para conferir a semana'], ['#semana', 'Visão da semana', 'Tudo de segunda a domingo'], ['#relatorios', 'Relatórios', 'Planejado × realizado, por pessoa e categoria'],
     ['#lista', 'Lançamentos', 'Buscar, filtrar, editar'], ['#pagopor', 'Pago por', 'Tudo que Os dois, Madu, Vinícius ou NFS pagaram, por ano, mês e dia'], ['#recibos', 'Recibos e comprovantes', 'Fotos e PDFs anexados às compras'], ['#invest', 'Investimentos', 'Reservas em A$, R$ e US$, câmbio, juros e nossos investimentos'], ['#metas', 'Metas e compras', 'Compras planejadas e dívidas'], ['#parcelas', 'Parcelas e dívidas', 'StepPay, Afterpay, ZipPay, empréstimos, Serasa'], ['#importar', 'Importar', 'Planilha 2026 ou CSV, com prévia'],
     ['#backup', 'Backup e exportação', 'Backup verificável, CSV para a planilha'], ['#sync', 'Sincronização do casal', 'Onde ficam os dados'], ['#perfis', 'Perfis', 'Nome e foto de Madu e Vinícius'], ['#ajuda', 'Ajuda', 'O que você quer fazer? Busque e vá direto para a tela'], ['#ajustes', 'Ajustes', 'Semana, saldo inicial, contas, modelos'], ['#auditoria', 'Auditoria da planilha 2026', 'O que foi encontrado no PDF']];
   return `<section class="card">${links.map(([h, t, s]) => `<a class="menu" href="${h}"><b>${t}</b><span>${s}</span></a>`).join('')}</section>
@@ -2249,6 +2283,40 @@ function pagoPorView() {
   ${cats.length ? `<section class="card"><h3>Por categoria</h3>${cats.map(([c, v]) => `<div class="kv"><span>${esc(c)}</span><b>${A(v)}</b></div>${bar(v, mxc, 'a')}`).join('')}</section>` : ''}
   <section class="card"><h3>Cada gasto</h3>${L.length ? linhasLanc(L.slice(0, 300), true) + (L.length > 300 ? '<p class="muted">Mostrando 300. Escolha um período menor.</p>' : '') : '<p class="muted">Nenhum gasto pago por ' + esc(ppRot(s.quem)) + ' neste período.</p>'}<p class="muted">Toque num gasto para editar ou mudar o Pago por.</p></section>`;
 }
+/* ---------- Notas (caderno do casal) ---------- */
+function rotDia(d) { if (d === hoje) return 'Hoje'; if (d === F.addDays(hoje, -1)) return 'Ontem'; return dia(d) + (d.slice(0, 4) !== hoje.slice(0, 4) ? '/' + d.slice(0, 4) : ''); }
+function notaHTML(n) {
+  const l = n.lancId ? F.byId(st.lanc, n.lancId) : null; const eu = perfilAtivo(); const meu = n.por && n.por === eu;
+  const pill = n.status === 'lancada' ? '<span class="pill ok">Lançada</span>' : n.status === 'revisada' ? '<span class="pill">Revisada</span>' : '<span class="pill warn">A revisar</span>';
+  return `<div class="nota${meu ? ' eu' : ''}" id="n-${esc(n.id)}">${avatar(n.por)}<div class="bolha"><div class="n-h"><b>${esc(n.por ? nomePerfil(n.por) : 'Sem autor')}</b><small>${esc(F.horaSydney(n.em))}</small>${pill}</div>
+   <p>${esc(n.texto).replace(/\n/g, '<br>')}</p>
+   <div class="n-a">${n.status === 'lancada' ? (l ? `<button class="sm" data-act="editar" data-id="${esc(l.id)}">Abrir lançamento · ${A(l.valor, l.moeda)}</button>` : '<small class="muted">O lançamento foi excluído</small>') + `<button class="sm" data-act="notaRev" data-id="${esc(n.id)}" data-v="revisar">Desfazer</button>`
+     : `<button class="sm" data-act="notaLanc" data-id="${esc(n.id)}">Criar lançamento</button><button class="sm" data-act="notaRev" data-id="${esc(n.id)}" data-v="${n.status === 'revisada' ? 'revisar' : 'revisada'}">${n.status === 'revisada' ? 'Voltar p/ a revisar' : 'Marcar revisada'}</button>`}
+   <button class="sm n-x" data-act="notaDel" data-id="${esc(n.id)}" aria-label="Excluir nota">Excluir</button></div></div></div>`;
+}
+function notasView() {
+  const todas = F.live(st.notas || []); const nRev = todas.filter(n => n.status === 'revisar').length; const f = ui.notaF || 'todas';
+  const L = todas.filter(n => f === 'todas' || n.status === 'revisar').sort((a, b) => a.em < b.em ? -1 : 1);
+  const dias = new Map(); for (const n of L) { if (!dias.has(n.dia)) dias.set(n.dia, []); dias.get(n.dia).push(n); }
+  const quem = perfilAtivo();
+  return `<section class="notas-top"><div class="chips"><button class="chip${f === 'todas' ? ' on' : ''}" data-act="notaF" data-v="todas">Todas</button><button class="chip${f === 'rev' ? ' on' : ''}" data-act="notaF" data-v="rev">A revisar (${nRev})</button></div>
+   <p class="muted">Caderno do casal: anote livre. Nada aqui entra nos totais até virar lançamento.</p></section>
+   <div class="notas">${L.length ? [...dias.entries()].map(([d, ns]) => `<div class="n-dia"><span>${esc(rotDia(d))}</span></div>${ns.map(notaHTML).join('')}`).join('') : `<p class="muted n-vazio">${f === 'rev' ? 'Nada a revisar. 🎉' : 'Nenhuma nota ainda. Escreva a primeira aqui embaixo.'}</p>`}
+   ${f === 'todas' && !dias.has(hoje) && L.length ? '<div class="n-dia"><span>Hoje</span></div><p class="muted n-vazio">Nenhuma nota hoje.</p>' : ''}</div>
+   <div class="n-comp">${quem ? '' : `<div class="n-quem">${escolherPerfilHTML()}</div>`}<textarea id="notatxt" rows="1" placeholder="Escrever uma nota…" aria-label="Escrever uma nota">${esc(ui.notaRasc || '')}</textarea><button class="pri" data-act="notaEnviar" aria-label="Salvar nota">Enviar</button></div>`;
+}
+function notaLancSheet(n) { const g = F.lerNota(n.texto); const t = ui.notaTipo || g.tipo; const v = g.valor ? (g.valor / 100).toFixed(2).replace('.', ',') : '';
+  const cats = t === 'receita' ? st.settings.catReceita : st.settings.catDespesa;
+  return `<h3>Criar lançamento da nota</h3><p class="muted">“${esc(n.texto.slice(0, 140))}”</p>
+  <div class="tabs">${[['despesa', 'Gasto'], ['receita', 'Receita']].map(([k, r]) => `<button class="${t === k ? 'on' : ''}" data-act="notaTipo" data-id="${esc(n.id)}" data-v="${k}">${r}</button>`).join('')}</div>
+  <div class="row"><label>Valor<input id="nlv" inputmode="decimal" value="${esc(v)}"></label><label>Moeda<select id="nlm">${opt(['AUD', 'BRL'], g.moeda)}</select></label></div>
+  <div class="row"><label>Categoria<select id="nlc">${opt(cats, t === 'receita' ? (n.por === 'Vini' ? 'Salario Vini' : 'Salario Madu') : 'GASTOS VARIÁVEIS')}</select></label><label>Data${dateIn('nld', n.dia)}</label></div>
+  <label>${t === 'receita' ? 'Cliente ou serviço' : 'Descrição'}<input id="nldesc" value="${esc(n.texto.slice(0, 80))}"></label>
+  ${t === 'receita' ? `<label>Quem recebeu<select id="nlp">${opt([['Madu', nomePerfil('Madu')], ['Vini', nomePerfil('Vini')]], n.por === 'Vini' ? 'Vini' : 'Madu')}</select></label>` : `<div class="row"><label>Situação<select id="nls">${opt([['pago', 'Pago'], ['pendente', 'Pendente']], 'pago')}</select></label>${pagoPorSel('nlpp', '')}</div>`}
+  ${g.moeda === 'BRL' ? '<p class="muted">Em R$: sem o valor em A$ ele fica fora dos totais em A$ (dá para completar depois em Editar).</p>' : ''}
+  <p class="muted">Confira e salve. Os totais só mudam ao salvar; a nota vira <b>Lançada</b> com atalho para este registro.</p>
+  <div class="row"><button class="pri" data-act="notaLancOk" data-id="${esc(n.id)}" data-v="${t}">Salvar lançamento</button><button data-act="fechar">Cancelar</button></div>`; }
+function rolarNotas() { requestAnimationFrame(() => { if ((location.hash || '') === '#notas') window.scrollTo(0, document.documentElement.scrollHeight); }); }
 function guardado() {
   const g = reservaGeral(); const R = F.live(st.meta).filter(m => m.tipo === 'reserva' && (!g || m.id !== g.id));
   const sg = g ? F.saldoMeta(st, g) : null;
@@ -2425,6 +2493,17 @@ const act = {
   ppNivel: e => { ui.pp.nivel = e.dataset.v; render(); },
   ppSeta: e => { const s = ui.pp, n = +e.dataset.v; s.ref = s.nivel === 'ano' ? F.addMonths(s.ref.slice(0, 4) + '-01-01', 12 * n) : s.nivel === 'mes' ? F.addMonths(s.ref.slice(0, 7) + '-01', n) : F.addDays(s.ref, n); render(); },
   ppAbrir: e => { ui.pp.nivel = e.dataset.n; ui.pp.ref = e.dataset.v; render(); scrollTo(0, 0); },
+  notaF: e => { ui.notaF = e.dataset.v; render(); rolarNotas(); },
+  notaEnviar: () => { const t = val('notatxt').trim(); if (!t) return toast('Escreva a nota'); if (!perfilAtivo()) return toast('Escolha quem está escrevendo'); F.addNota(st, t, { por: perfilAtivo() }); ui.notaRasc = ''; if (ui.notaF === 'rev') ui.notaF = 'rev'; save(); rolarNotas(); setTimeout(() => { const x = document.getElementById('notatxt'); if (x) { x.value = ''; x.style.height = ''; } }, 0); },
+  notaRev: e => { F.marcarNota(st, e.dataset.id, e.dataset.v, e.dataset.v === 'revisar' ? null : undefined); save(); },
+  notaDel: e => { if (!confirma(e, 'Excluir?')) return; const n = F.byId(st.notas, e.dataset.id); n.del = true; n.hist.push({ em: hoje, acao: 'excluída' }); F.touch(n); save(); toast('Nota excluída'); },
+  notaLanc: e => { ui.notaTipo = null; sheet(notaLancSheet(F.byId(st.notas, e.dataset.id))); },
+  notaTipo: e => { ui.notaTipo = e.dataset.v; sheet(notaLancSheet(F.byId(st.notas, e.dataset.id))); },
+  notaLancOk: e => { const n = F.byId(st.notas, e.dataset.id); const v = money('nlv'); if (!v) return toast('Informe o valor'); const moeda = val('nlm'); const t = e.dataset.v;
+    const l = t === 'receita' ? F.addLanc(st, { tipo: 'receita', data: val('nld') || n.dia, pessoa: val('nlp') || 'Madu', categoria: val('nlc'), cliente: val('nldesc'), moeda, valor: v, status: 'recebida', realizado: v, dataRecebida: val('nld') || n.dia, notaId: n.id })
+      : F.addLanc(st, { tipo: 'despesa', data: val('nld') || n.dia, categoria: val('nlc'), descricao: val('nldesc'), moeda, valor: v, status: val('nls'), realizado: val('nls') === 'pago' ? v : 0, pagoPor: val('nlpp') || null, notaId: n.id });
+    if (moeda !== 'AUD' && l.aud === null) l.flags.push('Em ' + moeda + ' sem cotação: fora dos totais em AUD');
+    F.marcarNota(st, n.id, 'lancada', l.id); closeSheet(); save(); toast((t === 'receita' ? 'Receita' : 'Gasto') + ' lançado. Nota marcada como Lançada'); },
   itab: e => { ui.itab = e.dataset.v; render(); },
   ipais: e => { ui.ipais = e.dataset.v; render(); },
   mercAtualizar: () => { merc.em = null; buscarMercado(); },
@@ -2558,6 +2637,9 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('input', e => { if (e.target.id === 'recq') { ui.recF = ui.recF || {}; ui.recF.q = e.target.value; const d = document.getElementById('reclig'); if (d) d.innerHTML = recLigadosHTML(); carregarAvulsos(); }
   if (e.target.id === 'rbq') { ui.recBusca = e.target.value; const r = document.getElementById('rblist'); if (r) r.innerHTML = escolherLancHTML(); } if (e.target.id === 'ajq' || e.target.id === 'ajq2') { ui.ajq = e.target.value; const r = document.getElementById(e.target.id === 'ajq' ? 'ajres' : 'ajres2'); if (r) r.innerHTML = ajudaRes(ui.ajq); } });
+document.addEventListener('input', e => { if (e.target.id === 'notatxt') { ui.notaRasc = e.target.value; e.target.style.height = 'auto'; e.target.style.height = Math.min(e.target.scrollHeight, 140) + 'px'; } });
+document.addEventListener('focusin', e => { if (e.target.id === 'notatxt') document.body.classList.add('n-foco'); });
+document.addEventListener('focusout', e => { if (e.target.id === 'notatxt') setTimeout(() => document.body.classList.remove('n-foco'), 150); });
 document.addEventListener('change', async e => {
   if (e.target.id === 'xt') { const w = document.getElementById('xrepo'); if (w) w.hidden = e.target.value !== 'reposicao'; }
   if (e.target.id === 'ppdia' && e.target.value) { ui.pp.ref = e.target.value; render(); return; }
@@ -2598,7 +2680,7 @@ setTimeout(iniciarNuvem, 0);
 
 </script>
 <div id="novaVersao" hidden role="button" tabindex="0" style="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 8px);z-index:50;background:#3dd6c6;color:#0b1433;font-weight:800;border-radius:14px;padding:12px 14px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35);cursor:pointer">Nova versão do app — toque para atualizar</div>
-<script>window.FMV_VER = 'ff972bbc5f'; window.FMV_VER_DATA = '20/12/2026 14:38';
+<script>window.FMV_VER = 'e4f0873800'; window.FMV_VER_DATA = '22/12/2026 08:29';
 (function () {
   if (location.protocol === 'file:') return;
   var aviso = document.getElementById('novaVersao'); var recarregando = false;
